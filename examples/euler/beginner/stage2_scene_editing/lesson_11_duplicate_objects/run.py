@@ -27,6 +27,7 @@ from examples.euler.beginner._common.scene_recipe import (
     FLOOR_Z_OFFSET,
     ActorSpec,
     clear_scene,
+    report_rundata,
     setup_console_logging,
     spawn_recipe,
 )
@@ -69,6 +70,7 @@ def main() -> int:
     args = parser.parse_args()
 
     setup_console_logging()
+    report_rundata(args.addr, "beginscene")  # 运行数据上报（旁路遥测，失败不阻断课程）
 
     n_blocks = ROWS * COLS
     _logger.info("=" * 60)
@@ -90,7 +92,7 @@ def main() -> int:
     except KeyboardInterrupt:
         _logger.info("用户中断，正在退出")
     finally:
-        scene.close()
+        scene.close(auto_restore=False)  # 只关连接不清场，资产留在视口供课后观察
     return 0
 
 

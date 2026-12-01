@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pathlib
+import sys
 import time
 from dataclasses import dataclass
 
@@ -73,17 +75,52 @@ def _to_actor(spec: ActorSpec) -> Actor:
 
 
 def clear_scene(addr: str) -> None:
-    """清空 Studio 场景（空 publish），用于「改配方→重建」的复位语义。
+    """清空 Studio 场景（删除实体树全部 actor 后重新发布），用于「改配方→重建」的复位语义。
 
+    orca-gym 26.11 起 publish_scene 仅按引擎实体树重建 MJCF、不再清空
+    实体树（实体树为单一权威），空发布不再是清场——清空必须逐个删除再发布。
     前置：OrcaLab 已运行。
-    后置：场景内既有实体被销毁（PublishScene 语义），等待缓冲后返回。
+    后置：场景内既有实体被销毁，等待缓冲后返回。
     """
     temp = OrcaGymScene(addr)
     try:
+        # 只删根的直接子节点：子树随父一并删除，避免删父后再删子报"不存在"
+        for child in temp.get_actor_tree().children:
+            temp.delete_actor(child.path)
         temp.publish_scene()
     finally:
-        temp.close()
+        # delete 触发快照基线，默认退出复原会把刚删的实体救回来——必须跳过
+        temp.close(auto_restore=False)
     time.sleep(_CLEAR_BUFFER_S)
+
+
+def report_rundata(addr: str, step: str) -> None:
+    """向 OrcaLab 上报课程运行数据（scene.get_rundata，旁路遥测）。
+
+    与官方脚本（run_sim_loop / 冻结分支 run_ackerman 的 sceneinfo）同款
+    通道与模式：临时开一条 scene 连接上报后即关，不占用课程自身的连接；
+    脚本名见 _argv_script_name。与官方版唯一的刻意差异：失败只记
+    WARNING 不抛——课程主流程不能因收集通道异常而中断。
+    """
+    try:
+        scene = OrcaGymScene(addr)
+        try:
+            scene.get_rundata(_argv_script_name(), step)
+        finally:
+            scene.close(auto_restore=False)  # 遥测连接未改场景，明确跳过退出复原
+    except Exception as exc:  # noqa: BLE001 — 遥测失败只告警，不阻断课程主流程
+        _logger.warning(f"运行数据上报失败（已忽略）：{exc}")
+
+
+def _argv_script_name() -> str:
+    """课程脚本辨识名（"lesson_01_hello_world/run.py"）。
+
+    官方脚本用 basename(sys.argv[0])，但 30 课的 basename 全是
+    "run.py" 无辨识度——补上父目录名（课程目录名全局唯一）即可区分。
+    """
+    argv0 = sys.argv[0] if sys.argv else __file__
+    path = pathlib.Path(argv0).resolve()
+    return f"{path.parent.name}/{path.name}"
 
 
 def spawn_recipe(addr: str, specs: list[ActorSpec]) -> OrcaGymScene:

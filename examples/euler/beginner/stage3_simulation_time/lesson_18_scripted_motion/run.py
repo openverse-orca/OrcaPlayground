@@ -40,6 +40,7 @@ from examples.euler.beginner._common.scene_recipe import (
     FLOOR_Z_OFFSET,
     ActorSpec,
     clear_scene,
+    report_rundata,
     setup_console_logging,
     spawn_recipe,
 )
@@ -168,6 +169,7 @@ def main() -> int:
     args = parser.parse_args()
 
     setup_console_logging()
+    report_rundata(args.addr, "beginscene")  # 运行数据上报（旁路遥测，失败不阻断课程）
 
     _logger.info("=" * 60)
     _logger.info("第 18 课：让物体沿路径移动 — 阶段 3 毕业课")
@@ -189,7 +191,7 @@ def main() -> int:
         _logger.error("未找到方块。拖入一个方块，或加 --default-scene 运行默认配方。")
         env.close()
         if scene is not None:
-            scene.close()
+            scene.close(auto_restore=False)  # 只关连接不清场，资产留在视口供课后观察
         return 1
 
     try:
@@ -200,7 +202,7 @@ def main() -> int:
     finally:
         env.close()
         if scene is not None:
-            scene.close()
+            scene.close(auto_restore=False)  # 只关连接不清场，资产留在视口供课后观察
     return 0
 
 

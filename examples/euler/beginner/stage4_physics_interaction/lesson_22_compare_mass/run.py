@@ -34,6 +34,7 @@ from examples.euler.beginner._common.scene_recipe import (
     FLOOR_Z_OFFSET,
     ActorSpec,
     clear_scene,
+    report_rundata,
     setup_console_logging,
     spawn_recipe,
 )
@@ -167,6 +168,7 @@ def main() -> int:
     args = parser.parse_args()
 
     setup_console_logging()
+    report_rundata(args.addr, "beginscene")  # 运行数据上报（旁路遥测，失败不阻断课程）
 
     _logger.info("=" * 60)
     _logger.info("第 22 课：轻与重 — 同样的力，谁的加速度大？")
@@ -203,7 +205,7 @@ def main() -> int:
         )
         env.close()
         if scene is not None:
-            scene.close()
+            scene.close(auto_restore=False)  # 只关连接不清场，资产留在视口供课后观察
         return 1
 
     try:
@@ -229,7 +231,7 @@ def main() -> int:
         env.clear_all_forces()
         env.close()
         if scene is not None:
-            scene.close()
+            scene.close(auto_restore=False)  # 只关连接不清场，资产留在视口供课后观察
     return 0
 
 
