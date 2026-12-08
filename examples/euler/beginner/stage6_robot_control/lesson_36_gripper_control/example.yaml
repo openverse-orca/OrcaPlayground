@@ -1,0 +1,25 @@
+id: 36
+title: 夹爪张开与闭合
+stage: 6
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_30_pd_control]
+entry: python -m examples.euler.beginner.stage6_robot_control.lesson_36_gripper_control.run
+asset_packages: [OrcaPlaygroundAssets]
+expected_result: 三幕开合——近距 c=0.10：双指精确到位 ±0.002 m（水平滑轨无静差，对照 27 课摆的静差来源）；合拢 c=0.15：停在 0.125（=0.19−0.05−0.015），开口 100 mm ±3 量出 cube_small 宽度，未走完 0.025 m → 夹持力 = kp×0.025 = 2.5 N/指（27 课静差公式反用）；松开 c=0：行程归零、开口 350 mm 全开。接触是"走到指令"与"停在物面"的分界
+challenge: 换物体宽度——cube_small 换 box_blue（0.3 m）、EXPECTED_WIDTH 改 0.300，先预测三问：同指令 c=0.15 停在哪（0.025）、夹持力多大（12.5 N/指，是窄物 5 倍）、想温柔到 2.5 N 该给多少（c=0.05），写下预测运行对照——同一指令对不同宽度产生全然不同的停点与力
+challenge_type: swap
+rebuild_scene: false
+tunable_params:
+  - name: APPROACH_C
+    default: 0.10
+    unit: 米（幕 1 近距合拢量）
+  - name: CLOSE_C
+    default: 0.15
+    unit: 米（幕 2 合拢指令——决定夹持力）
+  - name: EXPECTED_WIDTH
+    default: 0.100
+    unit: 米（配方区待夹物宽度；换物体时同步改）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关（自动摆夹爪 + 方块）

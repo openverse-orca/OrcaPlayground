@@ -195,6 +195,19 @@ def resolve_hinge_joint(
     return resolve_joint(env, body_name, joint_type=3)
 
 
+def resolve_slide_joint(
+    env: OrcaGymEulerEnv, body_name: str
+) -> tuple[str | None, int, int]:
+    """解析目标 body 挂载的滑动关节（slide），返回 (关节名, qpos 地址, dof 地址)。
+
+    第 36 课引入：夹爪手指等直线驱动件的行程读数入口——qpos 就是
+    「关节走掉的位移」（米），与 position 执行器的 ctrl 同单位同
+    零点（开口位），指令与读数可以直接相减算「未走完的行程」。
+    Type=1 对应 mjJNT_SLIDE（MuJoCo mjtJoint 枚举）。
+    """
+    return resolve_joint(env, body_name, joint_type=1)
+
+
 def resolve_joint(
     env: OrcaGymEulerEnv, body_name: str, *, joint_type: int
 ) -> tuple[str | None, int, int]:

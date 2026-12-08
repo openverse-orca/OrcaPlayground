@@ -30,6 +30,9 @@ ROTOR_TORQUE = f"{_PREFIX}/rotor_torque_usda"    # 力矩旋臂（29/30 课，ge
 # 教具（阶段 6 移动分支；源 XML 同上——上架资产包后启用）
 CAR_DIFF = f"{_PREFIX}/car_diff_usda"  # 差速小车（33 课起：2 速度伺服轮 + 滚珠）
 
+# 教具（阶段 6 操作分支；源 XML 同上——上架资产包后启用）
+GRIPPER = f"{_PREFIX}/gripper_usda"  # 平行双指夹爪（36 课起：2 位置伺服指 + 门型架台座）
+
 # 机器人
 GO2 = f"{_PREFIX}/go2_usda"  # go2 机器狗
 H1 = f"{_PREFIX}/h1_usda"  # h1 人形机器人
