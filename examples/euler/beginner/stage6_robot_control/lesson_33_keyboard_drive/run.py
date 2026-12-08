@@ -37,12 +37,10 @@ from orca_gym.devices.keyboard import KeyboardInput, KeyboardInputSourceType
 from orca_gym.environment.euler.orca_gym_euler_env import OrcaGymEulerEnv
 from orca_gym.log.orca_log import get_orca_logger
 
-from examples.euler.beginner._common.assets import CAR_DIFF, FLOOR
-from examples.euler.beginner._common.discovery import find_body
+from examples.euler.beginner._common import car
 from examples.euler.beginner._common import sim_link
+from examples.euler.beginner._common.discovery import find_body
 from examples.euler.beginner._common.scene_recipe import (
-    FLOOR_Z_OFFSET,
-    ActorSpec,
     clear_scene,
     report_rundata,
     setup_console_logging,
@@ -55,9 +53,6 @@ from examples.euler.beginner.stage6_robot_control.lesson_33_keyboard_drive.manua
 _logger = get_orca_logger()
 
 _CHASSIS_KEYWORD = "chassis"  # 差速小车底盘 body（car_diff 教具）
-_SERVO_L = "wheel_left_servo"  # 左轮速度伺服（铭牌名）
-_SERVO_R = "wheel_right_servo"  # 右轮速度伺服（铭牌名）
-_SPAWN_Z = 0.075  # 底盘中心落位（轮底贴地：地面 0.01 + 轮半径 0.06 + 余量）
 
 # ======================= 配方区（改这里） =======================
 # 每次按键累加的步长（锁存接口的「步」）
@@ -65,39 +60,9 @@ STEP: float = 0.1
 # 三通道限幅 (下限, 上限)：前进 m/s / 横走 m/s / 转向 rad/s
 #（横走通道差速小车用不上——底盘不能横着走；接口保留三通道是通用契约）
 RANGES: tuple[tuple[float, float], ...] = ((-0.6, 1.0), (-0.4, 0.4), (-0.8, 0.8))
-# 小车几何（与 car_diff 教具铭牌一致）：轮半径 r、半轮距 b/2
-WHEEL_R: float = 0.06
-HALF_TRACK: float = 0.125
 # 交互模式读数打印间隔（s）
 REPORT_INTERVAL_S: float = 0.5
 # ================================================================
-
-
-def build_default_recipe() -> list[ActorSpec]:
-    """默认配方兜底：地面 + 差速小车（轮底贴地摆放）。"""
-    return [
-        ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
-        ActorSpec(name="car_1", asset_path=CAR_DIFF, position=(0.0, 0.0, _SPAWN_Z)),
-    ]
-
-
-def resolve_servo_ids(env: OrcaGymEulerEnv) -> tuple[int, int]:
-    """解析左右轮速度伺服的 ctrl 下标（场景无关：按铭牌名子串匹配）。"""
-    actuators = env.model.get_actuator_dict()
-    i_left = i_right = None
-    for name, info in actuators.items():
-        if _SERVO_L in name:
-            i_left = int(info["ActuatorId"])
-        elif _SERVO_R in name:
-            i_right = int(info["ActuatorId"])
-    if i_left is None or i_right is None:
-        _logger.error(
-            f"场景里没有左右轮伺服（找 { _SERVO_L }/{ _SERVO_R }）。"
-            "拖入差速小车 car_diff，或加 --default-scene 运行默认配方"
-            "（资产包需含 car_diff，见 README「准备」）。"
-        )
-        raise SystemExit(1)
-    return i_left, i_right
 
 
 def print_nameplate(env: OrcaGymEulerEnv, i_left: int, i_right: int) -> None:
@@ -109,7 +74,7 @@ def print_nameplate(env: OrcaGymEulerEnv, i_left: int, i_right: int) -> None:
     _logger.info(f"[铭牌] ctrlrange  = {ctrlrange[i_left].round(1)} rad/s（左右轮同）")
     _logger.info(
         "[铭牌] ctrl 语义  : 目标轮速（rad/s，28 课速度伺服同款）——"
-        f"本课写它的是指令换算器：ω = (vx ∓ ωz·{HALF_TRACK}) / {WHEEL_R}"
+        f"本课写它的是指令换算器：ω = (vx ∓ ωz·{car.HALF_TRACK}) / {car.WHEEL_R}"
     )
     _logger.info(
         f"[铭牌] 指令限幅   : vx ∈ {RANGES[0]} m/s、vy ∈ {RANGES[1]} m/s"
@@ -120,14 +85,14 @@ def print_nameplate(env: OrcaGymEulerEnv, i_left: int, i_right: int) -> None:
 def command_to_wheel_ctrl(
     ctrl: np.ndarray, command: tuple[float, float, float], i_left: int, i_right: int
 ) -> None:
-    """指令 → 轮速：差速运动学换算（原地写 ctrl buffer）。
+    """指令 → 轮速：差速换算（原地写 ctrl buffer）。
 
     ω_左 = (vx − ωz·b/2)/r，ω_右 = (vx + ωz·b/2)/r——左右轮快慢差
     就是转弯的全部秘密（32 课的内核）。横走 vy 对差速底盘恒为 0。
     """
     vx, _vy, wz = command
-    ctrl[i_left] = (vx - wz * HALF_TRACK) / WHEEL_R
-    ctrl[i_right] = (vx + wz * HALF_TRACK) / WHEEL_R
+    ctrl[i_left] = (vx - wz * car.HALF_TRACK) / car.WHEEL_R
+    ctrl[i_right] = (vx + wz * car.HALF_TRACK) / car.WHEEL_R
 
 
 def step_with_keys(
@@ -299,7 +264,7 @@ def main() -> int:
     if args.default_scene:
         _logger.info("[兜底] 使用默认配方重建教学场景")
         clear_scene(args.addr)
-        scene = spawn_recipe(args.addr, build_default_recipe())
+        scene = spawn_recipe(args.addr, car.build_car_recipe())
 
     env = sim_link.connect_simulation_env(args.addr)
     chassis = find_body(env, "car_1_chassis" if args.default_scene else _CHASSIS_KEYWORD)
@@ -314,7 +279,7 @@ def main() -> int:
         return 1
 
     try:
-        i_left, i_right = resolve_servo_ids(env)
+        i_left, i_right = car.resolve_car_servos(env)
         print_nameplate(env, i_left, i_right)
         if args.demo:
             return run_demo(env, chassis, i_left, i_right)

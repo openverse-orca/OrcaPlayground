@@ -1,0 +1,28 @@
+id: 31
+title: 小车前进与停止
+stage: 6
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_30_pd_control]
+entry: python -m examples.euler.beginner.stage6_robot_control.lesson_31_car_forward.run
+asset_packages: [OrcaPlaygroundAssets]
+expected_result: 三幕连贯直行——动作 0.5 → 实测车速 ≈0.30 m/s 命中 0.5×10×0.06；动作 1.0 → ≈0.60 m/s；归零 → 轮伺服 3 s 内刹停 <0.05 m/s；两幕 y 向漂移 <0.05 m（左右轮协同证据）。全程实测 vs 理论 ±0.05
+challenge: 单轮破坏协同——把 ctrl[i_right] 改成 0.8*target（只改右轮），先预测：还能走直线吗（不能）、往哪边拐（右轮慢→右转画弧）、弧半径多少（ω=0.2v_l/0.25，幕 2 的 0.6 m/s 下 R≈1.2 m），写下预测运行对照——32 课差速转弯的预习
+challenge_type: predict
+rebuild_scene: false
+tunable_params:
+  - name: ACTION_SCALE
+    default: 10.0
+    unit: rad/s 每 1 份动作（份数→物理量的「汇率」）
+  - name: ACTION_SLOW
+    default: 0.5
+    unit: 幕 1 动作（份数）
+  - name: ACTION_FAST
+    default: 1.0
+    unit: 幕 2 动作（份数）
+  - name: WATCH_S
+    default: 3.0
+    unit: 秒（每幕观察时长）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关

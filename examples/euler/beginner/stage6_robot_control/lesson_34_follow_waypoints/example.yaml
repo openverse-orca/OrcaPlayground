@@ -1,0 +1,31 @@
+id: 34
+title: 小车走到目标点
+stage: 6
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_33_keyboard_drive]
+entry: python -m examples.euler.beginner.stage6_robot_control.lesson_34_follow_waypoints.run
+asset_packages: [OrcaPlaygroundAssets]
+expected_result: 回字形 4 路标巡航全到达——每点先转身对准（转向优先于前进）再 0.5 m/s 直行，0.3 m 到达阈值；实际路程落在健康区间 [6.8, 8.8] m（下界=4 拐角抄近各 0.3 m，上界=直线段总和 8 m×1.1 为对准良好）；直线段 |bearing|<10°；末点回到出发点附近闭环。世界→机体变换 = atan2(dy,dx)−yaw 卷回 ±π
+challenge: 阈值精度交换——ARRIVE_R 0.3→0.05，先预测：能停进 5 cm 吗（难——bearing 噪声大、可能绕圈进不去）、总用时怎么变（每段末尾显著磨蹭）；再改 0.6 对比宽松阈值，写下预测运行对照
+challenge_type: predict
+rebuild_scene: false
+tunable_params:
+  - name: WAYPOINTS
+    default: '[(2.0, 0.0), (2.0, 2.0), (0.0, 2.0), (0.0, 0.0)]'
+    unit: 巡航路标列表（世界坐标，米）
+  - name: ARRIVE_R
+    default: 0.3
+    unit: 米（到达阈值半径）
+  - name: K_TURN
+    default: 2.0
+    unit: 朝向对准增益（rad/s 每 rad）
+  - name: V_FAST
+    default: 0.5
+    unit: m/s（对准后巡航速度）
+  - name: BEARING_GATE
+    default: 0.35
+    unit: rad（对准门槛 ≈20°）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关（自动摆路标）

@@ -17,6 +17,7 @@ from __future__ import annotations
 import time
 
 import numpy as np
+import orca_gym.utils.rotations as rotations
 from orca_gym.environment.euler.orca_gym_euler_env import OrcaGymEulerEnv
 from orca_gym.log.orca_log import get_orca_logger
 
@@ -106,6 +107,26 @@ def body_geoms(env: OrcaGymEulerEnv, body_name: str) -> list[str]:
 def read_linear_velocity(env: OrcaGymEulerEnv, body_name: str) -> np.ndarray:
     """按名称读取 body 线速度 (3,)（cvel 布局：[角速度(3), 线速度(3)]）。"""
     return np.asarray(env.data.body_cvel(body_name)).copy()[3:6]
+
+
+def read_yaw(env: OrcaGymEulerEnv, body_name: str) -> float:
+    """按名称读取 body 的朝向角 yaw（世界系绕 z，弧度，俯视逆时针为正）。
+
+    第 32 课引入：移动分支（31–34/46）的航向读数入口——航向控制与
+    世界→机体坐标变换都从这一读数出发。四元数经公共 API body_xquat
+    读取（wxyz），再转欧拉取第三分量；地面上的小车 roll/pitch≈0，
+    该分量即朝向。
+    """
+    quat = np.asarray(env.data.body_xquat(body_name)).copy()
+    return float(rotations.quat2euler(quat)[2])
+
+
+def wrap_to_pi(angle: float) -> float:
+    """把任意角卷回 [-π, π)（角度差的标准表达，32/34 课航向与朝向对准用）。
+
+    例：350° 与 -10° 是同一个方向——卷回后都是 -10°，误差才不会绕远路。
+    """
+    return (angle + np.pi) % (2 * np.pi) - np.pi
 
 
 def reset_env(env: OrcaGymEulerEnv) -> None:

@@ -95,11 +95,11 @@ in keys`，再决定给锁存器喂 `step/2` 与减半的 `RANGES`——可以�
 
 ## 参见
 
-- 上一课：[第 30 课：手写 PD 控制器](../../stage5_joint_control/lesson_30_pd_control/README.md)
-  （阶段 5 毕业）——本课是阶段 6 移动分支首课，31/32 在本分支编写中
+- 上一课：[第 32 课：小车转弯](../lesson_32_car_turn/README.md)
+  （差速换算与航向 P——本课指令换算器的出处）
 - [第 28 课：速度控制](../../stage5_joint_control/lesson_28_velocity_control/README.md)
   ——本课轮子里那台速度伺服的"单轮版"
-- 下一课：第 34 课 走到目标点（编写中）——本课锁存的指令，正是它
-  要替你自动发送的东西
+- 下一课：[第 34 课：小车走到目标点](../lesson_34_follow_waypoints/README.md)
+  ——本课你按出来的指令，正是它要替你自动发送的东西
 - `_common/sim_link.py`（连接/步进）、`_common/assets.py`（教具路径）、
   本课 `manual_command.py`（指令锁存器——阶段 6 各课的指令入口）
