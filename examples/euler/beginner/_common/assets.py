@@ -27,6 +27,9 @@ PENDULUM_POS = f"{_PREFIX}/pendulum_position_usda"  # 位置伺服摆（27 课�
 WHEEL_VEL = f"{_PREFIX}/wheel_velocity_usda"     # 速度伺服轮（28 课，kv=0.1）
 ROTOR_TORQUE = f"{_PREFIX}/rotor_torque_usda"    # 力矩旋臂（29/30 课，gear=1）
 
+# 教具（阶段 6 移动分支；源 XML 同上——上架资产包后启用）
+CAR_DIFF = f"{_PREFIX}/car_diff_usda"  # 差速小车（33 课起：2 速度伺服轮 + 滚珠）
+
 # 机器人
 GO2 = f"{_PREFIX}/go2_usda"  # go2 机器狗
 H1 = f"{_PREFIX}/h1_usda"  # h1 人形机器人
