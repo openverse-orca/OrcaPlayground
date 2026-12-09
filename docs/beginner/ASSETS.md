@@ -46,7 +46,7 @@
 
 | 资产 | 说明 | 元数据 | 使用课程 |
 |---|---|---|---|
-| `robot_allcollisions`（microduck 鸭子） | 14 自由度鸭子形机器人（两腿 10 + 脖子头 4）。**不在 OrcaPlaygroundAssets 包里**，需在资产库另行订阅 `robot_allcollisions_colour` 并同步资产 | 实际路径 `assets/cb9b36b102080fdd/default_project/prefabs/robot_allcollisions_usda`；关节序与 home 姿态见 36 课 `run.py` 的 `DUCK_JOINT_NAMES` / `DUCK_HOME_POSE`；关节执行器 14 个（位置伺服）；模型里的 IMU 传感器在导入后不可读，陀螺仪与投影重力由机身状态计算；对应课程：暂无（计划用于阶段 7「读传感器」课） | 储备 |
+| `robot_allcollisions`（microduck 鸭子） | 14 自由度鸭子形机器人（两腿 10 + 脖子头 4）。**不在 OrcaPlaygroundAssets 包里**，需在资产库另行订阅 `robot_allcollisions_colour` 并同步资产 | 实际路径 `assets/cb9b36b102080fdd/default_project/prefabs/robot_allcollisions_usda`；关节序与 home 姿态见 36 课 `run.py` 的 `DUCK_JOINT_NAMES` / `DUCK_HOME_POSE`；关节执行器 14 个（位置伺服；增益在导入后变为 kp=1、kv=0，与模型文件里的 kp=50 不一致）；传感器在导入后保留，但引擎里的传感器名带 actor 前缀（如 `duck_1_imu_ang_vel`）：陀螺仪 `imu_ang_vel`、姿态 `orientation`、加速度计 `imu_accel`；对应课程 39 | 39 |
 
 ## 机器人模型（⚠ 超出已发布课程范围）
 
