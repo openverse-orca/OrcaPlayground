@@ -203,9 +203,10 @@ def resolve_slide_joint(
     第 36 课引入：夹爪手指等直线驱动件的行程读数入口——qpos 就是
     「关节走掉的位移」（米），与 position 执行器的 ctrl 同单位同
     零点（开口位），指令与读数可以直接相减算「未走完的行程」。
-    Type=1 对应 mjJNT_SLIDE（MuJoCo mjtJoint 枚举）。
+    Type=2 对应 mjJNT_SLIDE（MuJoCo mjtJoint 枚举：free=0/ball=1/
+    slide=2/hinge=3——实测 OrcaLab spawn 往返对 slide 关节无损）。
     """
-    return resolve_joint(env, body_name, joint_type=1)
+    return resolve_joint(env, body_name, joint_type=2)
 
 
 def resolve_joint(

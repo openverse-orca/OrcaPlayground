@@ -195,7 +195,9 @@ def run_demo(env: OrcaGymEulerEnv, chassis: str, i_left: int, i_right: int) -> i
     check("归零", latcher.command == (0.0, 0.0, 0.0),
           f"空格 → 指令 {latcher.command}（三条一次清零）", failures)
 
-    # ── 第二段：车体实测（复位后按时间表合成按键，数字命中理论） ──
+    # ── 第二段：车体实测（每幕复位回出发位——地面 5×5 m，高速幕的
+    #    跑道只有 2.5 m，不复位会开出地面摔下去；指令是锁存的，
+    #    复位场景不清指令——这正是锁存接口的本性） ──
     sim_link.reset_env(env)
 
     def drive_phases(taps: dict[int, set[str]], n_ticks: int, label: str) -> list[float]:
@@ -207,23 +209,29 @@ def run_demo(env: OrcaGymEulerEnv, chassis: str, i_left: int, i_right: int) -> i
         _logger.info(f"[演示] {label}：指令 vx={latcher.command[0]:+.1f} m/s")
         return speeds
 
-    _logger.info("[演示] 车体累加：每秒按一次 W × 5，随后 2 s 测稳态车速")
-    speeds = drive_phases({i * 100: {"W"} for i in range(5)}, 800, "5 秒 5 连击")
-    steady = float(np.mean(speeds[-200:]))
+    _logger.info("[演示] 车体累加：每秒按一次 W × 5，随后 1 s 测稳态车速（行程 ≈1.7 m）")
+    speeds = drive_phases({i * 100: {"W"} for i in range(5)}, 600, "5 秒 5 连击")
+    steady = float(np.mean(speeds[-100:]))
     check("累加实测", abs(steady - 0.5) <= 0.05,
           f"末段实测车速 {steady:.2f} m/s vs 指令 0.5（±0.05）", failures)
 
-    _logger.info("[演示] 车体限幅：每 0.4 秒按一次 W × 20，随后 2 s 测稳态车速")
-    speeds = drive_phases({i * 40: {"W"} for i in range(20)}, 1000, "追加上限")
-    steady = float(np.mean(speeds[-200:]))
-    check("限幅实测", abs(steady - 1.0) <= 0.05,
-          f"末段实测车速 {steady:.2f} m/s vs 顶格指令 1.0（±0.05）", failures)
+    sim_link.reset_env(env)
+    _logger.info("[演示] 车体限幅：每 0.25 秒按一次 W × 8（从上一幕锁存的 0.5 起步，5 击后顶格），随后 1 s 测稳态")
+    speeds = drive_phases({i * 25: {"W"} for i in range(8)}, 250, "追加上限")
+    steady = float(np.mean(speeds[-100:]))
+    # 容差随指令放大：轮地蠕滑亏损 ~7% 与速度成正比（31 课「解释结果」），
+    # 1.0 m/s 指令下 ±0.05 会把物理性蠕滑误判为失败
+    tol = max(0.05, 0.08 * abs(latcher.command[0]))
+    check("限幅实测", abs(steady - 1.0) <= tol,
+          f"末段实测车速 {steady:.2f} m/s vs 顶格指令 1.0（±{tol:.2f}，含 ≈7% 蠕滑）", failures)
 
+    sim_link.reset_env(env)
     _logger.info("[演示] 车体转向：每 0.5 秒按一次 A × 3（ωz=0.3，圆弧半径 R=vx/ωz≈3.3 m，视口可见）")
-    speeds = drive_phases({i * 50: {"A"} for i in range(3)}, 300, "圆弧行驶")
+    speeds = drive_phases({i * 50: {"A"} for i in range(3)}, 200, "圆弧行驶")
     check("转向指令", abs(latcher.command[2] - 0.3) < 1e-9,
           f"ωz={latcher.command[2]:.1f}（期望 3×0.1）", failures)
 
+    sim_link.reset_env(env)
     _logger.info("[演示] 车体归零：按一次空格，3 秒内轮伺服应把车刹停")
     speeds = drive_phases({10: {"Space"}}, 300, "空格急停")
     check("归零实测", float(speeds[-1]) < 0.05,

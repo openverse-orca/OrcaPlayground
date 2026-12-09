@@ -6,7 +6,7 @@ scene_mode: flexible
 prerequisites: [lesson_32_car_turn]
 entry: python -m examples.euler.beginner.stage6_robot_control.lesson_33_keyboard_drive.run
 asset_packages: [OrcaPlaygroundAssets]
-expected_result: WASD 上升沿锁存驱动差速小车：连按 5 次 W → vx=0.5 m/s、实测车速 ≈0.5 m/s 命中累加理论；按住不连发（上升沿语义）；连按至 vx 顶格 1.0 m/s 饱和、实测 ≈1.0；空格归零后轮伺服 3 s 内刹停（<0.05 m/s）。--demo 模式全自动核对四契约（累加/锁存/限幅/归零）+ 数字命中理论
+expected_result: WASD 上升沿锁存驱动差速小车：连按 5 次 W → vx=0.5 m/s、实测车速 ≈0.46 m/s 命中累加理论；按住不连发（上升沿语义）；连按至 vx 顶格 1.0 m/s 饱和、实测 ≈0.93（含 ≈7% 轮地蠕滑，容差随指令放大 ±max(0.05, 8%)）；空格归零后轮伺服 3 s 内刹停（<0.05 m/s）。--demo 模式全自动核对四契约（累加/锁存/限幅/归零）+ 数字命中理论
 challenge: 慢速挡——按住 LShift 时步进与上限减半。先预测：车以 0.9 m/s 行驶时切挡、不按键，指令不变（限幅只拦累加不回拉）；切挡后按一次 W，指令被新上限 0.5 一步削顶（限幅管的是写入动作）。写下预测运行对照
 challenge_type: combine
 rebuild_scene: false

@@ -27,11 +27,15 @@ PENDULUM_POS = f"{_PREFIX}/pendulum_position_usda"  # 位置伺服摆（27 课�
 WHEEL_VEL = f"{_PREFIX}/wheel_velocity_usda"     # 速度伺服轮（28 课，kv=0.1）
 ROTOR_TORQUE = f"{_PREFIX}/rotor_torque_usda"    # 力矩旋臂（29/30 课，gear=1）
 
-# 教具（阶段 6 移动分支；源 XML 同上——上架资产包后启用）
-CAR_DIFF = f"{_PREFIX}/car_diff_usda"  # 差速小车（33 课起：2 速度伺服轮 + 滚珠）
+# 教具（阶段 6 移动分支；源 XML 同上）
+# ⚠ 过渡期：本地导入测试路径（OrcaLab 本地导入注册于 345a60e1cced 包）；
+# car_diff/gripper 上架正式资产包后，切回云端路径：
+#   f"{_PREFIX}/car_diff_usda" / f"{_PREFIX}/gripper_usda"
+_CAR_LOCAL = "assets/345a60e1cced/prefabs"
+CAR_DIFF = f"{_CAR_LOCAL}/car_diff_usda"  # 差速小车（33 课起：2 速度伺服轮 + 滚珠）
 
-# 教具（阶段 6 操作分支；源 XML 同上——上架资产包后启用）
-GRIPPER = f"{_PREFIX}/gripper_usda"  # 平行双指夹爪（36 课起：2 位置伺服指 + 门型架台座）
+# 教具（阶段 6 操作分支；源 XML 同上——同属本地导入过渡期，见上注）
+GRIPPER = f"{_CAR_LOCAL}/gripper_usda"  # 平行双指夹爪（36 课起：2 位置伺服指 + 门型架台座）
 
 # 机器人
 GO2 = f"{_PREFIX}/go2_usda"  # go2 机器狗
