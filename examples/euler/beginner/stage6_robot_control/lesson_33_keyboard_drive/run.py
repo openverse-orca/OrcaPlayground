@@ -24,6 +24,9 @@
     2. 锁存：按住 W 不放 30 拍 → 指令纹丝不动（按住 ≠ 连发）
     3. 限幅：W 累加到 1.0 m/s 后触顶（上边界饱和，不再涨）
     4. 归零：空格后指令清零，轮伺服主动刹车 → 3 s 内车速 < 0.05 m/s
+    5. 转向（实测转向角速度，由逐拍航向差算出）：
+       左转圆弧 ωz=+0.3 → 实测 ≈ +0.30 rad/s；右转圆弧 ωz=−0.3 → ≈ −0.30 rad/s；
+       原地转向 A×8 → ωz 顶在上限 0.8，实测 ≈ 0.78 rad/s，车速 ≈ 0
 """
 
 from __future__ import annotations
@@ -62,6 +65,9 @@ STEP: float = 0.1
 RANGES: tuple[tuple[float, float], ...] = ((-0.6, 1.0), (-0.4, 0.4), (-0.8, 0.8))
 # 交互模式读数打印间隔（s）
 REPORT_INTERVAL_S: float = 0.5
+# 转向实测容差：实测转向角速度与指令的相对偏差上限（轮地打滑带来的亏损；
+# 引擎实测 ±0.3 → ±0.30、0.8 → 0.78）
+TURN_RATE_TOL_FRAC: float = 0.1
 # ================================================================
 
 
@@ -200,24 +206,50 @@ def run_demo(env: OrcaGymEulerEnv, chassis: str, i_left: int, i_right: int) -> i
     #    复位场景不清指令——这正是锁存接口的本性） ──
     sim_link.reset_env(env)
 
-    def drive_phases(taps: dict[int, set[str]], n_ticks: int, label: str) -> list[float]:
-        """按时间表驱动 n 拍（taps: 拍号 → 该拍按住的键），返回逐拍车速。"""
+    def drive_phases(
+        taps: dict[int, set[str]], n_ticks: int, label: str
+    ) -> tuple[list[float], list[float]]:
+        """按时间表驱动 n 拍（taps: 拍号 → 该拍按住的键），返回 (逐拍车速, 逐拍航向)。"""
         speeds: list[float] = []
+        yaws: list[float] = []
         for tick in range(n_ticks):
             step_with_keys(env, ctrl, latcher, taps.get(tick, set()), i_left, i_right)
             speeds.append(float(np.linalg.norm(sim_link.read_linear_velocity(env, chassis))))
-        _logger.info(f"[演示] {label}：指令 vx={latcher.command[0]:+.1f} m/s")
-        return speeds
+            yaws.append(sim_link.read_yaw(env, chassis))
+        _logger.info(
+            f"[演示] {label}：指令 vx={latcher.command[0]:+.1f} m/s，ωz={latcher.command[2]:+.1f} rad/s"
+        )
+        return speeds, yaws
+
+    def schedule(*groups: tuple[str, int, int]) -> dict[int, set[str]]:
+        """把「某个键每隔 interval 拍按一次、共 count 次」排成按键时间表（拍号 → 键）。
+
+        转向幕都从空格开始：先把上一幕锁存的指令清零，这一幕的指令才全部
+        由本幕的按键决定。
+        """
+        taps: dict[int, set[str]] = {}
+        tick = 10
+        for key, count, interval in groups:
+            for _ in range(count):
+                taps[tick] = {key}
+                tick += interval
+            tick += 10
+        return taps
+
+    def steady_yaw_rate(yaws: list[float]) -> float:
+        """末 1 s 的平均转向角速度（rad/s）：逐拍航向差卷回 ±π 后除以 dt。"""
+        tail = yaws[-101:]
+        return float(np.mean([sim_link.wrap_to_pi(b - a) / env.dt for a, b in zip(tail, tail[1:])]))
 
     _logger.info("[演示] 车体累加：每秒按一次 W × 5，随后 1 s 测稳态车速（行程 ≈1.7 m）")
-    speeds = drive_phases({i * 100: {"W"} for i in range(5)}, 600, "5 秒 5 连击")
+    speeds, _ = drive_phases({i * 100: {"W"} for i in range(5)}, 600, "5 秒 5 连击")
     steady = float(np.mean(speeds[-100:]))
     check("累加实测", abs(steady - 0.5) <= 0.05,
           f"末段实测车速 {steady:.2f} m/s vs 指令 0.5（±0.05）", failures)
 
     sim_link.reset_env(env)
     _logger.info("[演示] 车体限幅：每 0.25 秒按一次 W × 8（从上一幕锁存的 0.5 起步，5 击后顶格），随后 1 s 测稳态")
-    speeds = drive_phases({i * 25: {"W"} for i in range(8)}, 250, "追加上限")
+    speeds, _ = drive_phases({i * 25: {"W"} for i in range(8)}, 250, "追加上限")
     steady = float(np.mean(speeds[-100:]))
     # 容差随指令放大：轮地蠕滑亏损 ~7% 与速度成正比（31 课「解释结果」），
     # 1.0 m/s 指令下 ±0.05 会把物理性蠕滑误判为失败
@@ -225,22 +257,62 @@ def run_demo(env: OrcaGymEulerEnv, chassis: str, i_left: int, i_right: int) -> i
     check("限幅实测", abs(steady - 1.0) <= tol,
           f"末段实测车速 {steady:.2f} m/s vs 顶格指令 1.0（±{tol:.2f}，含 ≈7% 蠕滑）", failures)
 
-    sim_link.reset_env(env)
-    _logger.info("[演示] 车体转向：每 0.5 秒按一次 A × 3（ωz=0.3，圆弧半径 R=vx/ωz≈3.3 m，视口可见）")
-    speeds = drive_phases({i * 50: {"A"} for i in range(3)}, 200, "圆弧行驶")
-    check("转向指令", abs(latcher.command[2] - 0.3) < 1e-9,
-          f"ωz={latcher.command[2]:.1f}（期望 3×0.1）", failures)
+    # 转向三幕：左转圆弧、右转圆弧、原地转向——每幕先按空格清掉上一幕的
+    # 指令，再用本幕的按键把指令重新按出来。核对的是实测转向角速度
+    # （逐拍航向差），不只是指令数值
+    turn_scenes: list[tuple[str, str, dict[int, set[str]], int, float]] = [
+        (
+            "车体左转圆弧",
+            "空格 → 每秒按一次 W × 5（vx=0.5）→ 每 0.5 秒按一次 A × 3（ωz=+0.3），共 3.5 s",
+            schedule(("Space", 1, 1), ("W", 5, 25), ("A", 3, 25)),
+            350,
+            0.3,
+        ),
+        (
+            "车体右转圆弧",
+            "空格 → W × 5 → 每 0.5 秒按一次 D × 3（ωz=−0.3），共 3.5 s",
+            schedule(("Space", 1, 1), ("W", 5, 25), ("D", 3, 25)),
+            350,
+            -0.3,
+        ),
+        (
+            "车体原地转向",
+            "空格 → 每 0.1 秒按一次 A × 8（ωz 累加到上限 0.8 后顶格，vx=0），共 2.2 s",
+            schedule(("Space", 1, 1), ("A", 8, 10)),
+            220,
+            0.8,
+        ),
+    ]
+    for name, how, taps, n_ticks, wz_expected in turn_scenes:
+        sim_link.reset_env(env)
+        _logger.info(f"[演示] {name}：{how}")
+        speeds, yaws = drive_phases(taps, n_ticks, name)
+        rate = steady_yaw_rate(yaws)
+        steady_speed = float(np.mean(speeds[-100:]))
+        radius = steady_speed / abs(rate) if abs(rate) > 1e-6 else float("inf")
+        ok = (
+            abs(latcher.command[2] - wz_expected) < 1e-9
+            and abs(rate - wz_expected) <= TURN_RATE_TOL_FRAC * abs(wz_expected)
+        )
+        check(
+            f"{name}实测",
+            ok,
+            f"ωz 指令 {latcher.command[2]:+.1f} → 实测转向角速度 {rate:+.2f} rad/s"
+            f"（±{TURN_RATE_TOL_FRAC:.0%}），实测车速 {steady_speed:.2f} m/s"
+            + (f"，圆弧半径 ≈ {radius:.1f} m" if steady_speed > 0.05 else "（原地转，圆弧半径 ≈ 0）"),
+            failures,
+        )
 
     sim_link.reset_env(env)
     _logger.info("[演示] 车体归零：按一次空格，3 秒内轮伺服应把车刹停")
-    speeds = drive_phases({10: {"Space"}}, 300, "空格急停")
+    speeds, _ = drive_phases({10: {"Space"}}, 300, "空格急停")
     check("归零实测", float(speeds[-1]) < 0.05,
           f"末拍实测车速 {speeds[-1]:.2f} m/s（< 0.05 判停）", failures)
 
     if failures:
         _logger.error(f"[结果] {len(failures)} 项未通过：{ '、'.join(failures) }")
         return 1
-    _logger.info("[结果] 演示全部通过——指令接口四契约 + 数字命中理论 ✓")
+    _logger.info("[结果] 演示全部通过——指令接口四契约 + 转向实测 + 数字命中理论 ✓")
     return 0
 
 
