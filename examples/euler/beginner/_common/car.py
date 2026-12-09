@@ -2,7 +2,7 @@
 
 第 31 课引入：31/32/33/34 四课逐字重复后收口到这里（同 sim_link 的
 resolve_hinge_joint 在 19 课的引入先例）。教具是 car_diff（源 XML 见
-assets/PlayGroundAssets/，铭牌：2 速度伺服轮 kv=0.02、ctrlrange ±20
+assets/PlayGroundAssets/，铭牌：2 速度伺服轮 kv=0.02、ctrlrange ±25
 rad/s、ctrl=目标轮速；差速换算公式 ω=(vx∓ωz·b/2)/r 是各课的教学
 内核，仍留在课内正文——共享层只放"找到车、找到电机"这类杂务）。
 """
@@ -20,15 +20,15 @@ from examples.euler.beginner._common.scene_recipe import (
 
 _logger = get_orca_logger()
 
-# 底盘中心落位（轮底贴地：地面 0.01 + 轮半径 0.06 + 0.005 落地余量）
-CAR_SPAWN_Z: float = 0.075
+# 底盘中心落位（轮底贴地：地面 0.01 + 轮半径 0.05 + 0.005 落地余量）
+CAR_SPAWN_Z: float = 0.065
 
 # 伺服铭牌名（spawn 后带 actor 前缀，按子串匹配兼容两种场景）
 _SERVO_L = "wheel_left_servo"
 _SERVO_R = "wheel_right_servo"
 
 # 小车几何（与 car_diff 教具铭牌一致）：轮半径 r、半轮距 b/2
-WHEEL_R: float = 0.06
+WHEEL_R: float = 0.05
 HALF_TRACK: float = 0.125
 
 

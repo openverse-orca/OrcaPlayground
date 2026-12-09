@@ -7,33 +7,36 @@
   结构（俯视约定：+x 为车头方向，+y 为车身左侧）：
     chassis ── 自由关节（六自由度浮动底盘，整机 1.2 kg 级）
       ├─ 左/右驱动轮（x=0, y=±0.125，铰链轴沿 y）各配 velocity 执行器
-      ├─ 前/后滚珠（x=±0.14, z=-0.03，低摩擦球）：撑地防俯仰，转向时打滑
+      ├─ 前/后滚珠（x=±0.14, z=-0.018，低摩擦球）：撑地防俯仰，转向时打滑
       └─ 车头红色小盒：朝向标记（FR-A07——转弯时看得清车头朝哪）
+    造型（实测评审修订）：出租车黄车身 + 深灰小轮——轮径占车长 31%
+    （首版轮径 0.12/车长 0.32 占 37% 显得头轻脚重）；轮顶只冒出
+    车身上沿 1 cm，像轮拱而不是外挂大轮。
 
   差速运动学（33 课「指令 → 轮速」的换算依据）：
       v_左 = vx − ωz·b/2      v_右 = vx + ωz·b/2
-      目标轮速 ω = v / r；轮半径 r=0.06 m、轮距 b=0.25 m（半距 0.125）
+      目标轮速 ω = v / r；轮半径 r=0.05 m、轮距 b=0.25 m（半距 0.125）
     指令顶格校核：vx=1.0 m/s 且 ωz=0.8 rad/s 同时到上限时，
-    ω_右 = (1.0 + 0.8×0.125)/0.06 ≈ 18.3 rad/s < 20（ctrlrange 上限）——
+    ω_右 = (1.0 + 0.8×0.125)/0.05 = 22 rad/s < 25（ctrlrange 上限）——
     指令范围与轮伺服限幅配套设计，顶格指令不会被电机限幅二次削顶。
 
   伺服铭牌：
       wheel_left_servo / wheel_right_servo：velocity 执行器 kv=0.02
-      → 时间常数 τ = I/kv，I = ½mr² = ½×0.15×0.06² = 2.7e-4 kg·m²
-        → τ ≈ 14 ms（跟指令的爬升肉眼不可察觉）
-      ctrl 单位 = 目标轮速（rad/s），限幅 ±20 rad/s（≈ 1.2 m/s 车速）；
+      → 时间常数 τ = I/kv，I = ½mr² = ½×0.15×0.05² = 1.875e-4 kg·m²
+        → τ ≈ 9 ms（跟指令的爬升肉眼不可察觉）
+      ctrl 单位 = 目标轮速（rad/s），限幅 ±25 rad/s（≈ 1.25 m/s 车速）；
       正值 = 前进（+x），与指令 vx 同号；目标 0 = 主动刹车（车会停住，
       28 课速度伺服的「刹车面」——不是断电滑行）。
 
   力矩尺度（实测踩坑）：
       kv 不能按「越跟手越好」调大——伺服力矩 = kv·(目标−当前)。kv=2 时
       起步瞬发力矩 20 N·m，直接把 1.2 kg 小车顶成翘头/跳起（轮子空转
-      到满速而车速只剩 0.17 m/s）。kv=0.02 把最大力矩压到 ≈0.8 N·m，
-      与地面摩擦同量级（μN·r ≈ 0.7 N·m）：起步不翘头、不烧胎，这才是
+      到满速而车速只剩 0.17 m/s）。kv=0.02 把最大力矩压到 ≈0.5 N·m，
+      与地面摩擦同量级（μN·r ≈ 0.6 N·m）：起步不翘头、不烧胎，这才是
       教学小车该有的「贴地加速」。
 
   数值稳定：
-      kv·dt/I ≈ 0.15（<2），显式 Euler 亦稳（28 课 kv=0.1、I=0.09 同理
+      kv·dt/I ≈ 0.21（<2），显式 Euler 亦稳（28 课 kv=0.1、I=0.09 同理
       天生稳）；仍声明 implicitfast 积分器作双保险——引擎侧步长若与
       0.002 s 不同，隐式积分保证速度伺服任意刚性都不发散。
 
@@ -45,16 +48,16 @@
       圆柱-平面接触落在两端面上，形成一对关于轮轴竖直方向的切向
       静摩擦偶——它会把整车的偏航自由度死锁（实测：圆弧指令 ωz=0.5
       只转出 0.1 rad/s，四个接触点切滑速度全为 0，力偶把伺服力矩原样
-      吃掉）。差速运动学要求每轮单点接触：碰撞球 r=0.06（=圆柱视觉
+      吃掉）。差速运动学要求每轮单点接触：碰撞球 r=0.05（=圆柱视觉
       半径，车速换算不变），单点不产生摩擦偶，圆弧与原地转均按
       运动学执行。
       滚珠摩擦 0.2（低滑阻，转向轻快）；**滚珠底沿比轮底高 2 mm**
-      （z=-0.028 vs -0.06）：整车重量压在驱动轮上，滚珠只在俯仰 2 mm
-      时接手防翘头/栽头——否则低摩擦滚珠分走一半载荷，小指令推不动
-      车还平添 1.3 N 拖曳。
+      （z=-0.018，底 -0.048 vs 轮底 -0.05）：整车重量压在驱动轮上，
+      滚珠只在俯仰 2 mm 时接手防翘头/栽头——否则低摩擦滚珠分走
+      一半载荷，小指令推不动车还平添拖曳。
 
-  spawn 摆放：底盘原点 = 底盘中心；pos 的 z ≈ 0.075 m
-  （轮底贴地：地面 0.01 + 轮半径 0.06 + 0.005 落地余量）。
+  spawn 摆放：底盘原点 = 底盘中心；pos 的 z ≈ 0.065 m
+  （轮底贴地：地面 0.01 + 轮半径 0.05 + 0.005 落地余量）。
 
   课程用法：
     31 car_forward：发固定目标轮速，直行/停止（左右轮协同）
@@ -73,38 +76,38 @@
     <body name="chassis">
       <freejoint name="base_joint"/>
 
-      <!-- 底盘：浅蓝盒子 0.32 × 0.18 × 0.06 m（size 为半边长），0.9 kg -->
-      <geom name="chassis_box" type="box" size="0.16 0.09 0.03" mass="0.9" rgba="0.30 0.50 0.85 1"/>
+      <!-- 底盘：出租车黄盒子 0.32 × 0.18 × 0.08 m（size 为半边长），0.9 kg -->
+      <geom name="chassis_box" type="box" size="0.16 0.09 0.04" mass="0.9" rgba="0.92 0.78 0.06 1"/>
 
-      <!-- 车头朝向标记：红色小盒（FR-A07），叠在底盘前端上沿 -->
-      <geom name="heading_marker" type="box" size="0.02 0.05 0.006" pos="0.13 0 0.036" mass="0" rgba="0.90 0.15 0.15 1"/>
+      <!-- 车头朝向标记：红色小盒（FR-A07），叠在底盘前端上沿（车身上沿 +0.04） -->
+      <geom name="heading_marker" type="box" size="0.02 0.05 0.006" pos="0.13 0 0.046" mass="0" rgba="0.90 0.15 0.15 1"/>
 
       <!-- 左驱动轮：铰链绕 y 自旋，ωy > 0 → 前进 +x。
-           视觉=圆柱（无碰撞，group=1）；碰撞=隐形球（group=3，
-           r=0.06 与圆柱视觉半径一致）——单点接触是差速运动学成立
+           视觉=深灰窄圆柱（无碰撞，group=1）；碰撞=隐形球（group=3，
+           r=0.05 与圆柱视觉半径一致）——单点接触是差速运动学成立
            的前提，见头部注释「碰撞设计」 -->
       <body name="wheel_left" pos="0 0.125 0">
         <joint name="wheel_left_joint" axis="0 1 0"/>
-        <geom name="wheel_left_visual" type="cylinder" size="0.06 0.025" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.25 0.25 0.28 1"/>
-        <geom name="wheel_left_collision" type="sphere" size="0.06" mass="0.15" group="3" rgba="0.25 0.25 0.28 1"/>
+        <geom name="wheel_left_visual" type="cylinder" size="0.05 0.02" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.20 0.20 0.22 1"/>
+        <geom name="wheel_left_collision" type="sphere" size="0.05" mass="0.15" group="3" rgba="0.20 0.20 0.22 1"/>
       </body>
 
       <!-- 右驱动轮：与左轮镜像（y = −0.125），铰链轴同为 +y、同号同向 -->
       <body name="wheel_right" pos="0 -0.125 0">
         <joint name="wheel_right_joint" axis="0 1 0"/>
-        <geom name="wheel_right_visual" type="cylinder" size="0.06 0.025" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.25 0.25 0.28 1"/>
-        <geom name="wheel_right_collision" type="sphere" size="0.06" mass="0.15" group="3" rgba="0.25 0.25 0.28 1"/>
+        <geom name="wheel_right_visual" type="cylinder" size="0.05 0.02" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.20 0.20 0.22 1"/>
+        <geom name="wheel_right_collision" type="sphere" size="0.05" mass="0.15" group="3" rgba="0.20 0.20 0.22 1"/>
       </body>
 
       <!-- 前后滚珠：低摩擦球（滑动 0.2），比轮底高 2 mm——只在俯仰时接手防翘头，
            平路上整车重量压在驱动轮上（见头部注释「碰撞设计」） -->
-      <geom name="caster_front" type="sphere" size="0.03" pos="0.14 0 -0.028" mass="0.01" friction="0.2 0.005 0.0001" rgba="0.55 0.55 0.58 1"/>
-      <geom name="caster_rear" type="sphere" size="0.03" pos="-0.14 0 -0.028" mass="0.01" friction="0.2 0.005 0.0001" rgba="0.55 0.55 0.58 1"/>
+      <geom name="caster_front" type="sphere" size="0.03" pos="0.14 0 -0.018" mass="0.01" friction="0.2 0.005 0.0001" rgba="0.55 0.55 0.58 1"/>
+      <geom name="caster_rear" type="sphere" size="0.03" pos="-0.14 0 -0.018" mass="0.01" friction="0.2 0.005 0.0001" rgba="0.55 0.55 0.58 1"/>
     </body>
   </worldbody>
 
   <actuator>
-    <velocity name="wheel_left_servo" joint="wheel_left_joint" kv="0.02" ctrlrange="-20 20"/>
-    <velocity name="wheel_right_servo" joint="wheel_right_joint" kv="0.02" ctrlrange="-20 20"/>
+    <velocity name="wheel_left_servo" joint="wheel_left_joint" kv="0.02" ctrlrange="-25 25"/>
+    <velocity name="wheel_right_servo" joint="wheel_right_joint" kv="0.02" ctrlrange="-25 25"/>
   </actuator>
 </mujoco>

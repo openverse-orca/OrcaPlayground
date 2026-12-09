@@ -21,7 +21,7 @@
     python -m examples.euler.beginner.stage6_robot_control.lesson_32_car_turn.run --default-scene
 
 验证点:
-    1. 幕 1 原地转：指令 ωz=1.2 rad/s（轮速 ±2.5）→ 实测转速
+    1. 幕 1 原地转：指令 ωz=1.2 rad/s（轮速 ±3.0）→ 实测转速
        ≈1.2 rad/s；定时 1.31 s 停 → 转角 ≈90°（开环，±5°）
     2. 幕 2 圆弧：vx=0.4、ωz=0.4 → R=1 m，8 s 累计转角 ≈3.2 rad（±10%）
     3. 幕 3 闭环：目标 180°，P 控制收敛到 ±2° 且顶住——反馈把瞬态与
