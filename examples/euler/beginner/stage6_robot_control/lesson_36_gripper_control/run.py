@@ -38,7 +38,12 @@ import numpy as np
 from orca_gym.environment.euler.orca_gym_euler_env import OrcaGymEulerEnv
 from orca_gym.log.orca_log import get_orca_logger
 
-from examples.euler.beginner._common.assets import CUBE_SMALL, FLOOR, GRIPPER
+from examples.euler.beginner._common.assets import (  # noqa: F401 — BOX_BLUE 供小挑战切换待夹物
+    BOX_BLUE,
+    CUBE_SMALL,
+    FLOOR,
+    GRIPPER,
+)
 from examples.euler.beginner._common.discovery import find_body
 from examples.euler.beginner._common import sim_link
 from examples.euler.beginner._common.scene_recipe import (
@@ -56,15 +61,21 @@ _FINGER_L = "finger_left"  # 左指 body 关键词（car_diff 教具同款发现
 _FINGER_R = "finger_right"
 
 _GRIPPER_Z = 0.012  # 夹爪落位：坐实地面（0.01）+ 2 mm
-_CUBE_Z = 0.55  # 方块落位（含 ≤5 cm 自由落差，开场静置落稳）
 
 # ======================= 配方区（改这里） =======================
 # 三幕指令：合拢量 c（米）——两指同一个 c，对称收拢
 APPROACH_C: float = 0.10  # 幕 1 近距：开口收到 0.15 m，不碰到 0.1 m 方块
 CLOSE_C: float = 0.15  # 幕 2 合拢：目标开口 0.05 m < 物宽 0.1 → 接触停住
 RELEASE_C: float = 0.0  # 幕 3 松开：回到全开
-# 待夹物宽度（默认 cube_small 0.1；换物体时改这里，见小挑战）
-EXPECTED_WIDTH: float = 0.100
+# 待夹物三项一起换（小挑战「换物体宽度」）：
+#   窄物：CUBE_SMALL   / OBJECT_Z=0.55 / EXPECTED_WIDTH=0.100
+#   宽物：BOX_BLUE     / OBJECT_Z=0.67 / EXPECTED_WIDTH=0.300
+# OBJECT_Z 是方块中心高度：必须让方块顶面低于顶梁底面（z=0.83）——
+# 0.3 m 方块若从 0.72 放入，顶面 0.87 已插进顶梁，会被求解器向上弹出
+# 架在顶梁上（实测中心停在 1.03），看起来就像「放不下」。
+OBJECT_ASSET: str = CUBE_SMALL
+OBJECT_Z: float = 0.55
+EXPECTED_WIDTH: float = 0.100  # 待夹物宽度（验证行据此对齐）
 # 教具铭牌数（gripper.xml；行程/力换算用）
 KP: float = 100.0  # 位置伺服刚度（N/m）——夹持力 = KP × 未走完行程
 OPEN_Y: float = 0.19  # 手指开口位 |y|（m）
@@ -82,7 +93,7 @@ def build_default_recipe() -> list[ActorSpec]:
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
         ActorSpec(name="gripper_1", asset_path=GRIPPER, position=(0.0, 0.0, _GRIPPER_Z)),
-        ActorSpec(name="cube_1", asset_path=CUBE_SMALL, position=(0.0, 0.0, _CUBE_Z)),
+        ActorSpec(name="cube_1", asset_path=OBJECT_ASSET, position=(0.0, 0.0, OBJECT_Z)),
     ]
 
 
@@ -231,9 +242,19 @@ def main() -> int:
             env, ctrl, i_left, i_right, finger_l, finger_r, qadr_l, qadr_r, APPROACH_C, "幕 1 近距"
         )
         reached = abs(c_l - APPROACH_C) <= 0.002 and abs(c_r - APPROACH_C) <= 0.002
+        if reached:
+            verdict = "✓ 精确到位——水平滑轨无重力分量，没有 27 课的静差"
+        else:
+            # 没走到指令但两指对称走过一段 = 近距指令已越过物面（宽物会这样），
+            # 属于接触而非故障；完全没动才是故障
+            touched = min(c_l, c_r) > 0.005 and abs(c_l - c_r) <= 0.002
+            verdict = (
+                "✓ 提前停住——物体比近距指令还宽，手指在近距幕就触物了"
+                if touched
+                else "✗ 未到位"
+            )
         _logger.info(
-            f"[验证] 幕 1：实际行程 {c_l:.3f}/{c_r:.3f} vs 指令 {APPROACH_C}"
-            f"（±0.002 {'✓ 精确到位——水平滑轨无重力分量，没有 27 课的静差' if reached else '✗ 未到位'}）"
+            f"[验证] 幕 1：实际行程 {c_l:.3f}/{c_r:.3f} vs 指令 {APPROACH_C}（±0.002 {verdict}）"
         )
 
         # 幕 2 合拢：接触 → 停在物面，未走完的行程 × kp = 夹持力

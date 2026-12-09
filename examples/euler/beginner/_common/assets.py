@@ -11,7 +11,8 @@ _PREFIX = "assets/e071469a36d3c8aa/default_project/prefabs"
 # 地面与基础物体
 FLOOR = f"{_PREFIX}/floor_usda"  # 5×5 m 地面
 CUBE = f"{_PREFIX}/cube_usda"  # 1 m 方块（body 中心静置高约 0.5 m）
-CUBE_SMALL = f"{_PREFIX}/cube_small_usda"  # 小方块（13 课观察用）
+CUBE_SMALL = f"{_PREFIX}/cube_small_usda"  # 小方块（0.1 m；13/23/24/34 课）
+BOX_BLUE = f"{_PREFIX}/box_blue_usda"  # 蓝色方块（0.3 m；36 课「换物体宽度」挑战用）
 CUBOID = f"{_PREFIX}/cuboid_usda"  # 长方体（08 课旋转演示用）
 BALL = f"{_PREFIX}/sphere_usda"  # 球（半径 0.15 m）
 TABLE = f"{_PREFIX}/table_usda"  # 桌子（桌面顶面 0.75 m，长边沿 x）
