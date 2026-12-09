@@ -67,13 +67,16 @@ _GRIPPER_Z = 0.012  # 夹爪落位：坐实地面（0.01）+ 2 mm
 APPROACH_C: float = 0.10  # 幕 1 近距：开口收到 0.15 m，不碰到 0.1 m 方块
 CLOSE_C: float = 0.15  # 幕 2 合拢：目标开口 0.05 m < 物宽 0.1 → 接触停住
 RELEASE_C: float = 0.0  # 幕 3 松开：回到全开
-# 待夹物三项一起换（小挑战「换物体宽度」）：
-#   窄物：CUBE_SMALL   / OBJECT_Z=0.55 / EXPECTED_WIDTH=0.100
-#   宽物：BOX_BLUE     / OBJECT_Z=0.67 / EXPECTED_WIDTH=0.300
-# OBJECT_Z 是方块中心高度：必须让方块顶面低于顶梁底面（z=0.83）——
-# 0.3 m 方块若从 0.72 放入，顶面 0.87 已插进顶梁，会被求解器向上弹出
-# 架在顶梁上（实测中心停在 1.03），看起来就像「放不下」。
+# 待夹物四项一起换（小挑战「换物体宽度」）：
+#   窄物：CUBE_SMALL / OBJECT_SCALE=1.0 / OBJECT_Z=0.55 / EXPECTED_WIDTH=0.100
+#   宽物：BOX_BLUE   / OBJECT_SCALE=0.6 / OBJECT_Z=0.62 / EXPECTED_WIDTH=0.180
+# OBJECT_SCALE：待夹物的资产缩放倍数。box_blue 原尺寸 0.3 m，放进 0.35 m
+# 的开口只剩 25 mm/侧余量，像把夹爪塞满，比例不合理；缩到 0.18 m
+# （窄物的 1.8 倍）才是「明显更宽、但两侧留得出手」的宽物。
+# OBJECT_Z 是方块中心高度：方块顶面必须低于顶梁底面（z=0.83），且不宜
+# 贴着平台放——留约 1 cm 落差让方块落稳即可。
 OBJECT_ASSET: str = CUBE_SMALL
+OBJECT_SCALE: float = 1.0
 OBJECT_Z: float = 0.55
 EXPECTED_WIDTH: float = 0.100  # 待夹物宽度（验证行据此对齐）
 # 教具铭牌数（gripper.xml；行程/力换算用）
@@ -93,7 +96,9 @@ def build_default_recipe() -> list[ActorSpec]:
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
         ActorSpec(name="gripper_1", asset_path=GRIPPER, position=(0.0, 0.0, _GRIPPER_Z)),
-        ActorSpec(name="cube_1", asset_path=OBJECT_ASSET, position=(0.0, 0.0, OBJECT_Z)),
+        ActorSpec(
+            name="cube_1", asset_path=OBJECT_ASSET, position=(0.0, 0.0, OBJECT_Z), scale=OBJECT_SCALE
+        ),
     ]
 
 
