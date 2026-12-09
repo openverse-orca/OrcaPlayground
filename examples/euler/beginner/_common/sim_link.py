@@ -121,6 +121,18 @@ def read_yaw(env: OrcaGymEulerEnv, body_name: str) -> float:
     return float(rotations.quat2euler(quat)[2])
 
 
+def read_tilt(env: OrcaGymEulerEnv, body_name: str) -> float:
+    """按名称读取 body 的倾斜角（弧度）：机身竖轴与世界竖轴的夹。
+
+    第 35 课引入：多关节姿态切换时看机身是否保持水平——四足机器人
+    各腿关节对称变化时倾斜应接近 0。不用欧拉角：pitch 接近 90° 时
+    欧拉角有 180° 的表示歧义，这个夹角没有。xmat 第 3 列是机身竖轴
+    在世界的方向（行优先 (9,) reshape 后取列），其 z 分量 = cos(倾角)。
+    """
+    xmat = np.asarray(env.data.body_xmat(body_name)).reshape(3, 3).copy()
+    return float(np.arccos(np.clip(xmat[2, 2], -1.0, 1.0)))
+
+
 def wrap_to_pi(angle: float) -> float:
     """把任意角卷回 [-π, π)（角度差的标准表达，32/34 课航向与朝向对准用）。
 
