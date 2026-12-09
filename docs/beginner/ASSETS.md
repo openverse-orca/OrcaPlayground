@@ -42,6 +42,12 @@
 
 > 教具物理参数与课程理论数字逐位对应（例：`pendulum_position` 的 kp/kv 正是 27 课静差公式参数）。修改教具参数前请先阅读对应课程 README，避免破坏"实测命中理论"的教学验证链。
 
+## 外部订阅包资产（阶段 6 毕业挑战）
+
+| 资产 | 说明 | 元数据 | 使用课程 |
+|---|---|---|---|
+| `robot_allcollisions`（microduck 鸭子） | 14 自由度鸭子形机器人（两腿 10 + 脖子头 4）。**不在 OrcaPlaygroundAssets 包里**，需在资产库另行订阅 `robot_allcollisions_colour` 并同步资产 | 实际路径 `assets/cb9b36b102080fdd/default_project/prefabs/robot_allcollisions_usda`；关节序与 home 姿态见 36 课 `run.py` 的 `DUCK_JOINT_NAMES` / `DUCK_HOME_POSE`；关节执行器 14 个（位置伺服）；模型里的 IMU 传感器在导入后不可读，陀螺仪与投影重力由机身状态计算；对应课程 36 课毕业挑战 | 36（`--graduation`） |
+
 ## 机器人模型（⚠ 超出已发布课程范围）
 
 **01–30 课不涉及下列模型的控制。** 阶段 6 起 Go2 在 35 课由 PD 力矩控制驱动关节；h1 仍仅在阶段 1 作为场景摆件"加载观看"（不驱动关节）。其余模型的完整控制属于规划中的后续阶段，下列模型为其储备，现阶段标注为超纲内容：

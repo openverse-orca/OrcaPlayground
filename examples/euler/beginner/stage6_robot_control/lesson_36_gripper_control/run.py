@@ -19,6 +19,8 @@
 
 用法:
     python -m examples.euler.beginner.stage6_robot_control.lesson_36_gripper_control.run --default-scene
+    阶段 6 毕业挑战（鸭子观察员，需订阅 robot_allcollisions_colour）:
+    python -m examples.euler.beginner.stage6_robot_control.lesson_36_gripper_control.run --graduation
 
 验证点（默认场景，cube_small 0.1 m 宽）:
     1. 幕 1：实际行程 = 0.100 ± 0.002（无接触、无静差）
@@ -41,6 +43,7 @@ from orca_gym.log.orca_log import get_orca_logger
 from examples.euler.beginner._common.assets import (  # noqa: F401 — BOX_BLUE 供小挑战切换待夹物
     BOX_BLUE,
     CUBE_SMALL,
+    DUCK,
     FLOOR,
     GRIPPER,
 )
@@ -176,6 +179,179 @@ def run_phase(
     return prev_c
 
 
+# ======================= 毕业挑战（阶段 6）：鸭子观察员 =======================
+# 鸭子（microduck）有 14 个关节。一个策略「看到」的机器人状态叫观测向量，
+# 它的前 34 维由四块读数拼成（其余 27 维是上一步动作 14 维 + 指令 13 维）：
+#     陀螺仪(3) + 投影重力(3) + 关节偏差(14) + 关节速度(14)
+_DUCK_BASE_KEYWORD = "trunk_base"  # 鸭子躯干 body 关键词（默认配方为 duck_1_trunk_base）
+# 关节顺序与 home 姿态（弧度）：与鸭子策略使用的观测约定一致
+DUCK_JOINT_NAMES: tuple[str, ...] = (
+    "left_hip_yaw", "left_hip_roll", "left_hip_pitch", "left_knee", "left_ankle",
+    "neck_pitch", "head_pitch", "head_yaw", "head_roll",
+    "right_hip_yaw", "right_hip_roll", "right_hip_pitch", "right_knee", "right_ankle",
+)  # fmt: skip
+DUCK_HOME_POSE: tuple[float, ...] = (
+    0, -0.08726646259971647, -0.457924, -0.004940, 0.452984,
+    0.3490658503988659, 0.3490658503988659, 0, 0,
+    0, 0.08726646259971647, 0.457924, 0.004940, -0.452984,
+)  # fmt: skip
+DUCK_SETTLE_S: float = 2.5  # 观察时长（秒）
+# 判定参数
+GYRO_STILL_TOL: float = 0.1  # rad/s：躯干角速度小于此值视为「静止」
+GRAVITY_CROSS_TOL_DEG: float = 2.0  # 投影重力算出的倾角与机身倾斜角的允许差（度）
+JOINT_DEV_TOL_DEG: float = 20.0  # 关节偏差上限（度）：关节伺服仍在把关节拉向 home
+# ==============================================================================
+
+
+def build_graduation_recipe() -> list[ActorSpec]:
+    """毕业挑战默认配方：地面 + 鸭子（躯干离地 0.12 m，落地后开始观察）。"""
+    return [
+        ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
+        ActorSpec(name="duck_1", asset_path=DUCK, position=(0.0, 0.0, 0.0)),
+    ]
+
+
+def quat_apply_inverse(quat: np.ndarray, vector: np.ndarray) -> np.ndarray:
+    """把世界系向量转到机体系：用姿态四元数 q（wxyz）的逆旋转 vector。"""
+    w, xyz = quat[0], quat[1:4]
+    t = 2.0 * np.cross(xyz, vector)
+    return vector - w * t + np.cross(xyz, t)
+
+
+def resolve_duck_joints(env: OrcaGymEulerEnv) -> list[tuple[int, int, int]]:
+    """按 DUCK_JOINT_NAMES 顺序解析鸭子的关节，返回 (执行器下标, qpos 下标, qvel 下标)。
+
+    执行器铭牌里写着它驱动哪个关节（JointName），不假定 14 个关节的排列顺序。
+    """
+    actuators = env.model.get_actuator_dict()
+    joints = env.model.get_joint_dict()
+    resolved: list[tuple[int, int, int]] = []
+    for name in DUCK_JOINT_NAMES:
+        actuator = next(
+            (info for info in actuators.values() if str(info["JointName"]).endswith(f"_{name}")), None
+        )
+        if actuator is None:
+            _logger.error(
+                f"场景里的机器人没有关节 {name}——毕业挑战需要鸭子（订阅 robot_allcollisions_colour）。"
+            )
+            raise SystemExit(1)
+        joint = joints[str(actuator["JointName"])]
+        resolved.append(
+            (int(actuator["ActuatorId"]), int(joint["QposIdxStart"]), int(joint["QvelIdxStart"]))
+        )
+    return resolved
+
+
+def duck_observation(
+    env: OrcaGymEulerEnv, joints: list[tuple[int, int, int]], base_body: str
+) -> np.ndarray:
+    """鸭子「看到的自己」：观测向量的前 34 维。
+
+    陀螺仪取机体系下的躯干角速度（世界系角速度用机身旋转矩阵转到机体系）；
+    投影重力 = 把世界系的「正下方」(0, 0, −1) 转到机体系——机器人没有 GPS
+    和视觉时，就靠它知道自己歪没歪。关节偏差 = 关节角 − home 姿态。
+    """
+    qpos = np.asarray(env.data.qpos)
+    qvel = np.asarray(env.data.qvel)
+    rotation = np.asarray(env.data.body_xmat(base_body)).reshape(3, 3)
+    gyro = rotation.T @ np.asarray(env.data.body_cvel(base_body))[0:3]
+    gravity = quat_apply_inverse(
+        np.asarray(env.data.body_xquat(base_body)).copy(), np.array([0.0, 0.0, -1.0])
+    )
+    joint_pos = np.array(
+        [qpos[q] - home for (_, q, _), home in zip(joints, DUCK_HOME_POSE, strict=True)]
+    )
+    joint_vel = np.array([qvel[v] for (_, _, v) in joints])
+    return np.concatenate([gyro, gravity, joint_pos, joint_vel])
+
+
+def run_graduation(env: OrcaGymEulerEnv, base_body: str) -> int:
+    """毕业挑战：读出鸭子倒下过程中的观测向量，核对四块读数各自说明什么。"""
+    joints = resolve_duck_joints(env)
+    ctrl = np.zeros(env.model.nu)
+    for (actuator_id, _, _), home in zip(joints, DUCK_HOME_POSE, strict=True):
+        ctrl[actuator_id] = home  # 关节伺服把 14 个关节拉向 home 姿态
+    _logger.info(
+        f"[铭牌] 鸭子关节 {len(joints)} 个；home 姿态下关节偏差为 0；"
+        "直立时投影重力 = (0, 0, -1)"
+    )
+    n_frames = int(round(DUCK_SETTLE_S / env.dt))
+    report_every = max(1, int(round(0.5 / env.dt)))
+    wall_start = time.perf_counter()  # 节拍锚点必须在循环外取一次
+    for frame in range(n_frames + 1):
+        if frame > 0:
+            env.do_simulation(ctrl, sim_link.FRAME_SKIP)
+            env.render()
+            sim_link.pace(frame * env.dt, wall_start)
+        obs = duck_observation(env, joints, base_body)
+        tilt = float(np.degrees(sim_link.read_tilt(env, base_body)))
+        if frame % report_every == 0:
+            _logger.info(
+                f"[读数] t={frame * env.dt:3.1f}s 陀螺仪 {np.round(obs[0:3], 2)} 投影重力 {np.round(obs[3:6], 3)}"
+                f" 躯干倾斜 {tilt:5.1f}° 最大关节偏差 {np.degrees(np.abs(obs[6:20]).max()):.1f}°"
+            )
+    obs = duck_observation(env, joints, base_body)
+    gyro, gravity, joint_pos = obs[0:3], obs[3:6], obs[6:20]
+    tilt = float(np.degrees(sim_link.read_tilt(env, base_body)))
+    gravity_tilt = float(np.degrees(np.arccos(np.clip(-gravity[2], -1.0, 1.0))))
+    max_dev = float(np.degrees(np.abs(joint_pos).max()))
+    all_ok = True
+
+    def check(name: str, ok: bool, detail: str) -> None:
+        nonlocal all_ok
+        all_ok &= ok
+        _logger.info(f"[验证] {name}：{detail} {'✓' if ok else '✗'}")
+
+    check(
+        "观测维度",
+        obs.shape == (34,) and abs(float(np.linalg.norm(gravity)) - 1.0) < 1e-3,
+        f"{obs.shape[0]} 维 = 陀螺仪 3 + 投影重力 3 + 关节偏差 14 + 关节速度 14，投影重力是单位向量",
+    )
+    check(
+        "陀螺仪",
+        float(np.linalg.norm(gyro)) < GYRO_STILL_TOL,
+        f"静止后躯干角速度 {np.linalg.norm(gyro):.3f} rad/s（< {GYRO_STILL_TOL}）——静止的机器人「感觉不到」任何转动",
+    )
+    check(
+        "投影重力",
+        abs(gravity_tilt - tilt) < GRAVITY_CROSS_TOL_DEG,
+        f"投影重力 {np.round(gravity, 3)} → 与正下方夹角 {gravity_tilt:.1f}°，"
+        f"机身实测倾斜 {tilt:.1f}°（两种算法互相对照）",
+    )
+    check(
+        "关节偏差",
+        max_dev < JOINT_DEV_TOL_DEG,
+        f"最大 {max_dev:.1f}°（< {JOINT_DEV_TOL_DEG:.0f}°）——关节伺服仍把关节拉在 home 附近",
+    )
+    _logger.info(
+        "[解释] 陀螺仪只说「此刻转不转」，不说「正不正」：倒下静止后它的读数是 0，"
+        "而投影重力指向机身侧面。机器人要靠这两块读数一起，才知道自己站没站直。"
+    )
+    return 0 if all_ok else 1
+
+
+def run_graduation_mode(addr: str) -> int:
+    """毕业挑战入口：用默认配方（地面 + 鸭子）重建场景后运行。"""
+    _logger.info("[毕业挑战] 鸭子观察员：使用默认配方（地面 + 鸭子）")
+    clear_scene(addr)
+    scene = spawn_recipe(addr, build_graduation_recipe())
+    env = sim_link.connect_simulation_env(addr)
+    base_body = find_body(env, f"duck_1_{_DUCK_BASE_KEYWORD}")
+    if base_body is None:
+        _logger.error(
+            "未找到鸭子（body 名含 trunk_base）。毕业挑战需要订阅 robot_allcollisions_colour，"
+            "同步资产后重跑。"
+        )
+        env.close()
+        scene.close(auto_restore=False)
+        return 1
+    try:
+        return run_graduation(env, base_body)
+    finally:
+        env.close()
+        scene.close(auto_restore=False)  # 只关连接不清场，资产留在视口供课后观察
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="第 36 课：夹爪张开与闭合（阶段 6 操作分支）")
     parser.add_argument("--addr", default="localhost:50051", help="OrcaLab gRPC 地址")
@@ -184,12 +360,22 @@ def main() -> int:
         action="store_true",
         help="用脚本默认配方摆场景（兜底，含待夹方块）；不指定则使用你自己的场景",
     )
+    parser.add_argument(
+        "--graduation",
+        action="store_true",
+        help="阶段 6 毕业挑战「鸭子观察员」：摆出鸭子并读出它的观测向量（需要订阅 robot_allcollisions_colour）",
+    )
     args = parser.parse_args()
 
     setup_console_logging()
     report_rundata(args.addr, "beginscene")  # 运行数据上报（旁路遥测，失败不阻断课程）
 
     _logger.info("=" * 60)
+    if args.graduation:
+        _logger.info("阶段 6 毕业挑战：鸭子观察员 — 读出机器人「看到的自己」")
+        _logger.info(f"  观察时长 {DUCK_SETTLE_S:.1f} s：关节伺服保持 home 姿态，记录观测向量的前 34 维")
+        _logger.info("=" * 60)
+        return run_graduation_mode(args.addr)
     _logger.info("第 36 课：夹爪张开与闭合 — 行程、接触与夹持力")
     _logger.info(
         f"  三幕：近距 c={APPROACH_C} → 合拢 c={CLOSE_C} → 松开 c={RELEASE_C}"

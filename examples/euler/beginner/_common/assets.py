@@ -41,3 +41,6 @@ GRIPPER = f"{_CAR_LOCAL}/gripper_usda"  # 平行双指夹爪（36 课起：2 位
 # 机器人
 GO2 = f"{_PREFIX}/go2_usda"  # go2 机器狗
 H1 = f"{_PREFIX}/h1_usda"  # h1 人形机器人
+# microduck 鸭子（14 关节）：不在 OrcaPlaygroundAssets 包里，需另行订阅 robot_allcollisions_colour
+_DUCK_PREFIX = "assets/cb9b36b102080fdd/default_project/prefabs"
+DUCK = f"{_DUCK_PREFIX}/robot_allcollisions_usda"  # 鸭子（36 课毕业挑战「鸭子观察员」用）
