@@ -9,12 +9,13 @@
       ├─ 左/右驱动轮（x=0, y=±0.125，铰链轴沿 y）各配 velocity 执行器
       ├─ 前/后滚珠（x=±0.14, z=-0.018，低摩擦球）：撑地防俯仰，转向时打滑
       └─ 车头红色小盒：朝向标记（FR-A07——转弯时看得清车头朝哪）
-    造型（实测评审两轮修订）：深海鸭绿车身（#2A9D8F）+ 焙茶橙
-    车头标（#E76F51，与青绿互补不撞）+ 炭黑小轮——sandy beach
-    经典色系；轮径占车长 31%（首版 37% 显得头轻脚重），轮顶只
-    冒出车身上沿 1 cm，像轮拱而不是外挂大轮。前两版（浅蓝、
-    出租车黄）均在灰地板视口评审中被否：高饱和黄与红标互撞、
-    浅蓝则太寡淡。
+    造型（评审三轮定稿 = V1 设计稿）：深海鸭绿车身（#2A9D8F）+
+    顶部深鸭绿内嵌面板 + 车头焙茶橙按钮块（#E76F51）+ 前脸白色
+    符号条 + 橙色轮毂盖 + 炭黑窄轮——sandy beach 色系（设计稿见
+    .trae_history/car_design_v1_teal.jpg）；轮径占车长 31%，轮顶
+    只冒出车身上沿 1 cm。前两版配色（浅蓝、出租车黄）被否：
+    高饱和黄扎眼撞红标、浅蓝寡淡。所有装饰 geom 均 contype=0
+    mass=0——纯视觉，零物理影响。
 
   差速运动学（33 课「指令 → 轮速」的换算依据）：
       v_左 = vx − ωz·b/2      v_右 = vx + ωz·b/2
@@ -82,7 +83,13 @@
       <!-- 底盘：深海鸭绿盒子 0.32 × 0.18 × 0.08 m（size 为半边长），0.9 kg -->
       <geom name="chassis_box" type="box" size="0.16 0.09 0.04" mass="0.9" rgba="0.16 0.62 0.56 1"/>
 
-      <!-- 车头朝向标记：焙茶橙小盒（FR-A07），叠在底盘前端上沿（车身上沿 +0.04） -->
+      <!-- 顶部内嵌面板（V1 视觉元素）：深一号的鸭绿薄板，纯视觉 -->
+      <geom name="top_deck" type="box" size="0.11 0.07 0.003" pos="0 0 0.043" mass="0" contype="0" conaffinity="0" rgba="0.13 0.51 0.46 1"/>
+
+      <!-- 前脸白色符号条（V1 视觉元素）：嵌在车头立面，纯视觉 -->
+      <geom name="front_symbol" type="box" size="0.003 0.05 0.01" pos="0.16 0 0.012" mass="0" contype="0" conaffinity="0" rgba="0.92 0.92 0.92 1"/>
+
+      <!-- 车头按钮块（V1 视觉元素）：焙茶橙，叠在底盘前端上沿（FR-A07 朝向标记） -->
       <geom name="heading_marker" type="box" size="0.02 0.05 0.006" pos="0.13 0 0.046" mass="0" rgba="0.91 0.44 0.32 1"/>
 
       <!-- 左驱动轮：铰链绕 y 自旋，ωy > 0 → 前进 +x。
@@ -93,6 +100,8 @@
         <joint name="wheel_left_joint" axis="0 1 0"/>
         <geom name="wheel_left_visual" type="cylinder" size="0.05 0.02" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.20 0.20 0.22 1"/>
         <geom name="wheel_left_collision" type="sphere" size="0.05" mass="0.15" group="3" rgba="0.20 0.20 0.22 1"/>
+        <!-- 橙色毂盖（V1 视觉元素）：比轮面宽 2 mm 露头，随轮同转，纯视觉 -->
+        <geom name="wheel_left_hub" type="cylinder" size="0.013 0.021" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.91 0.44 0.32 1"/>
       </body>
 
       <!-- 右驱动轮：与左轮镜像（y = −0.125），铰链轴同为 +y、同号同向 -->
@@ -100,6 +109,7 @@
         <joint name="wheel_right_joint" axis="0 1 0"/>
         <geom name="wheel_right_visual" type="cylinder" size="0.05 0.02" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.20 0.20 0.22 1"/>
         <geom name="wheel_right_collision" type="sphere" size="0.05" mass="0.15" group="3" rgba="0.20 0.20 0.22 1"/>
+        <geom name="wheel_right_hub" type="cylinder" size="0.013 0.021" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.91 0.44 0.32 1"/>
       </body>
 
       <!-- 前后滚珠：低摩擦球（滑动 0.2），比轮底高 2 mm——只在俯仰时接手防翘头，
