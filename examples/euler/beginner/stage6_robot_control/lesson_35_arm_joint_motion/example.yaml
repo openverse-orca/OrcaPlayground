@@ -1,0 +1,31 @@
+id: 35
+title: 机械臂摆姿态
+stage: 6
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_20_dual_joint, lesson_30_pd_control]
+entry: python -m examples.euler.beginner.stage6_robot_control.lesson_35_arm_joint_motion.run
+asset_packages: [OrcaPlaygroundAssets]
+expected_result: 三幕摆姿态——幕 1 匀速（home → 肩 60°/肘 90°，2 s）：两关节到位 ±1°、半程进度 50%/50%、起步第一拍速度 = 平均 × 1.0、峰值 × 1.0，末端在半程处偏离起终点连线 15.7 cm（= 几何预测，关节空间插值不保证末端直线）；幕 2 平滑（回到 home，2 s）：起步第一拍 ≈ 0（实测 × 0.04）、峰值 = 平均 × 1.5；幕 3 姿态序列三段各 1.5 s 依次到位，第 1 段峰值 × 1.5
+challenge: 峰值速度预测——SEQ_PROFILE 由 smooth 改 quintic（五次多项式，起步更柔），先预测：峰值速度倍数变大还是变小（1.5 → 约 1.875，实测约 1.85）、每段到位时间变不变（不变，1.5 s），写下预测运行对照，终端幕 3 验证行报出实测峰值倍数
+challenge_type: predict
+rebuild_scene: false
+tunable_params:
+  - name: POSE_READY
+    default: (60.0, 90.0)
+    unit: 度（准备姿态：肩角, 肘角；限位 肩 ±110°、肘 ±130°）
+  - name: POSE_SEQUENCE
+    default: ((60.0, 90.0), (-70.0, 60.0), (0.0, 0.0))
+    unit: 度（幕 3 姿态序列，从归位姿态依次摆过去）
+  - name: MOVE_DURATION
+    default: 2.0
+    unit: 秒（幕 1/2 单段过渡时长）
+  - name: SEQ_DURATION
+    default: 1.5
+    unit: 秒（幕 3 每段过渡时长）
+  - name: SEQ_PROFILE
+    default: smooth
+    unit: 进度函数（linear 匀速 / smooth 平滑 / quintic 五次多项式）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关（自动摆桌子 + 积木臂）

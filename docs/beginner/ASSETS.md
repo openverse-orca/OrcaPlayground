@@ -30,7 +30,7 @@
 | `table` | 桌子（桌面顶面 0.75 m，长边沿 x） | 02/04/05/06、19–21 |
 | `metal_shelf` | 金属货架 | 02 |
 | `box_red` / `box_blue` | 红蓝方块对（0.3 m；spawn API 无运行时改色，以双色对替代） | 备用；box_blue 为 36 课「换物体宽度」挑战用（缩放到 0.18 m） |
-| `block_arm` | 积木臂（二连杆转台臂） | 19/20/21 |
+| `block_arm` | 积木臂（二连杆转台臂） | 19/20/21/35 |
 | `pendulum_passive` | 被动摆（无执行器） | 25/26 |
 | `pendulum_position` | 位置伺服摆（kp=100 kv=8） | 27 |
 | `wheel_velocity` | 速度伺服轮（kv=0.1） | 28 |

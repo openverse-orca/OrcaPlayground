@@ -96,8 +96,8 @@ EXPECTED_WIDTH = 0.180
 
 - [第 27 课：位置控制](../../stage5_joint_control/lesson_27_position_control/README.md)
   ——双指里那台位置伺服的「单关节原版」（静差公式的出处）
-- 上一课：第 35 课 机械臂摆姿态（操作分支首课，编写中——本课可
-  直接从阶段 5 毕业进入，两课无相互依赖）
+- 上一课：[第 35 课：机械臂摆姿态](../lesson_35_arm_joint_motion/README.md)
+  （同一分支的前一半：先把末端送到目标处，本课再靠接触把东西夹住）
 - 下一课预告：第 45 课 抓取与放置（阶段 8）——本课的「夹紧」将
   装进接近/夹紧/抬起/搬运/松开的完整流程
 - `_common/sim_link.py`（resolve_slide_joint——滑动关节行程读数）
