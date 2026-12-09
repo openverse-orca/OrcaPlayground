@@ -225,3 +225,6 @@ MUJOCO_LOG.TXT
 #logs
 logs/*
 log/*
+
+# 新手课程的运行产物（照片、录像）
+outputs/

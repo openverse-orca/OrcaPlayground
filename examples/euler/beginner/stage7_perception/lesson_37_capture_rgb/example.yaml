@@ -1,0 +1,25 @@
+id: 37
+title: 拍第一张照片
+stage: 7
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_15_read_state]
+entry: python -m examples.euler.beginner.stage7_perception.lesson_37_capture_rgb.run
+asset_packages: [OrcaPlaygroundAssets]
+expected_result: 用 G1 自带的 camera_head 拍照并存成 PNG——数组形状 (480, 640, 3) uint8，共 307,200 个像素；画面里有约 9200 种颜色，最黄的像素（黄色小方块）红、绿比蓝高出约 66，位于约 (368, 292)；把小方块沿 y 轴挪动 0.8 m 后再拍，最黄的像素移到约 (266, 318)，移动约 105 像素
+challenge: 换相机预测——CAMERA 由 camera_head 改成 camera_left，先预测：画面里还有黄色小方块吗（没有——这台相机朝向机器人的侧面，拍到的是旁边的空地和机器人自己的手）、终端验证结果会怎样（后两项变成 ✗，属于预期结果；改回 camera_head 即恢复 ✓）
+challenge_type: predict
+rebuild_scene: false
+tunable_params:
+  - name: CAMERA
+    default: camera_head
+    unit: 相机名（camera_head / camera_left / camera_right）
+  - name: TARGET_SHIFT_Y
+    default: 0.8
+    unit: 米（黄色小方块沿 y 轴挪动的距离）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关（自动摆地面 + G1 + 蓝色方块 + 黄色小方块）
+  - name: --output
+    default: outputs/lesson_37
+    unit: 目录（照片保存位置）
