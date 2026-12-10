@@ -40,8 +40,7 @@ GRIPPER = f"{_CAR_LOCAL}/gripper_usda"  # 平行双指夹爪（36 课起：2 位
 
 # 机器人
 GO2 = f"{_PREFIX}/go2_usda"  # go2 机器狗
-H1 = f"{_PREFIX}/h1_usda"  # h1 人形机器人
-G1_CAMERA_ROBOT = f"{_PREFIX}/g1_omnipicker_usda"  # G1 人形机器人（自带 camera_head/left/right 三个相机；37/38 课的相机载体）
+H1 = f"{_PREFIX}/h1_usda"  # h1 人形机器人（自带 camera_head 相机：躯干正前方、俯视 30°；37/38 课的相机载体）
 # microduck 鸭子（14 关节）：不在 OrcaPlaygroundAssets 包里，需另行订阅 robot_allcollisions_colour
 _DUCK_PREFIX = "assets/cb9b36b102080fdd/default_project/prefabs"
 DUCK = f"{_DUCK_PREFIX}/robot_allcollisions_usda"  # 鸭子（39 课「读传感器」用）

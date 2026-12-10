@@ -1,6 +1,6 @@
 """相机助手 — 阶段 7 拍照课（37、38）共用的「开流 → 步进 → 取帧 → 存图」流程。
 
-相机是场景里机器人自带的实体（本课程的载体是 G1，自带三个相机）。引擎
+相机是场景里机器人自带的实体（本课程的载体是 H1，自带一个相机 camera_head）。引擎
 把画面编码成视频流推到本机端口，Python 端接收、解码后才得到图像数组。
 要取到某一拍的画面，三件事必须对上号：
 
@@ -140,6 +140,27 @@ def find_camera(env: OrcaGymEulerEnv, preferred: str = "camera_head") -> str | N
     if preferred in names:
         return preferred
     return names[0] if names else None
+
+
+def camera_pose(env: OrcaGymEulerEnv, camera_name: str) -> tuple[np.ndarray, np.ndarray]:
+    """查询相机的位置和朝向，返回 (位置 (3,), 朝向 (3, 3))。
+
+    朝向矩阵的列依次是相机的右、上、后方向：视线方向是 -朝向[:, 2]。
+
+    相机自身的位姿没有查询接口，所以配套资产在相机的位置放了一个同朝向的
+    标记点，名字是相机名加 _frame（如 camera_head_frame），这里读的是它。
+
+    Raises:
+        LookupError: 场景里没有这台相机的标记点（相机所在的资产不是配套的新版模型）。
+    """
+    suffix = f"{camera_name}_frame"
+    site_names = [name for name in env.model.get_site_dict() if name.endswith(suffix)]
+    if not site_names:
+        raise LookupError(f"场景里没有与相机 {camera_name} 配套的标记点（名字以 {suffix} 结尾）。")
+    return (
+        np.asarray(env.data.site_xpos(site_names[0])).copy(),
+        np.asarray(env.data.site_xmat(site_names[0])).reshape(3, 3).copy(),
+    )
 
 
 def save_rgb(image: np.ndarray, path: str | pathlib.Path) -> pathlib.Path:

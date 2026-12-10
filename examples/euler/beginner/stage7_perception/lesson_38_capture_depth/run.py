@@ -1,7 +1,7 @@
 """第 38 课：看物体有多远 — 深度图。
 
 层 3（用户主导）：场景无关设计——连上 OrcaLab 当前场景，在已登记的
-相机里选一台；没有相机就加 --default-scene 兜底（地面 + G1 + 一个放在
+相机里选一台；没有相机就加 --default-scene 兜底（地面 + H1 + 一个放在
 蓝色方块上的黄色小方块）。
 
 本课新知识：**深度图**。
@@ -12,7 +12,7 @@
     幕 1 深度图——拍一张彩色图和一张深度图，把深度图存成灰度图
         （近处亮、远处暗），对照两张图里的方块轮廓
     幕 2 读出距离——取方块所在像素的深度，得到它离相机多远；
-        再按方块和相机各自的位置算出距离，两者对照
+        再按方块和相机各自的位置算出沿视线方向的距离，两者对照
     幕 3 挪远再量——把方块挪远 1 米，深度读数跟着变大
 
 用法:
@@ -20,7 +20,7 @@
 
 验证点（默认配方）:
     1. 深度图与彩色图尺寸相同；近处地面的读数小于远处地面；天空读数是量程上限
-    2. 方块处的深度读数与「按位置算出的距离」相差不到 0.2 m
+    2. 方块处的深度读数与「按位置算出的视线方向距离」相差不到 0.2 m
     3. 挪远 1 米后再量：读数变大，仍与按位置算出的距离相差不到 0.2 m
 """
 
@@ -35,9 +35,10 @@ from orca_gym.environment.euler.orca_gym_euler_env import OrcaGymEulerEnv
 from orca_gym.log.orca_log import get_orca_logger
 
 from examples.euler.beginner._common import sim_link
-from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, G1_CAMERA_ROBOT
+from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, H1
 from examples.euler.beginner._common.camera_link import (
     CameraLink,
+    camera_pose,
     depth_to_image,
     find_camera,
     save_gray,
@@ -56,37 +57,38 @@ from examples.euler.beginner._common.scene_recipe import (
 
 _logger = get_orca_logger()
 
-_ROBOT = "g1_camera"
+_ROBOT = "h1_camera"
 _TARGET_KEYWORD = "cube_small"  # 要量的目标：黄色小方块
 _PEDESTAL_KEYWORD = "box_blue"  # 目标脚下的蓝色方块（让目标离开地面，在深度图里更清楚）
 _MOVE_KEYWORDS = (_TARGET_KEYWORD, _PEDESTAL_KEYWORD)  # 挪动目标时，连同脚下的方块一起挪
 
 # ======================= 配方区（改这里） =======================
-CAMERA = "camera_head"  # 用哪个相机的深度图：camera_head / camera_left / camera_right
+CAMERA = "camera_head"  # 用哪个相机的深度图：H1 自带的 camera_head
 TARGET_START_X = 1.2  # 目标（和脚下的方块）离机器人多远（米）
-TARGET_START_Z = 0.4  # 目标放下时的高度（米）：略高于蓝色方块的顶面，让它自己落稳
+PEDESTAL_Z = 0.005  # 蓝色方块的生成高度（米）：生成点在方块底面，贴着地面放
+TARGET_START_Z = 0.31  # 目标的生成高度（米）：底面正好落在蓝色方块的顶面上，放下就稳
 TARGET_HALF_M = 0.05  # 目标的半个边长（cube_small 边长 0.1 m）
 TARGET_SHIFT_X = 1.0  # 挪动目标时沿 x 轴移动的距离（米，正值是挪远）
-FIRST_FRAME = 40  # 第几拍拍第一张（等目标落到蓝色方块上并停稳）
-MOVE_FRAME = 50  # 第几拍挪动目标
-SECOND_FRAME = 60  # 第几拍拍第二张
+# H1 不加控制会倒下（约 0.3 秒后躯干明显倾斜），两次拍照都安排在开场 0.3 秒内
+FIRST_FRAME = 12  # 第几拍拍第一张
+MOVE_FRAME = 16  # 第几拍挪动目标
+SECOND_FRAME = 24  # 第几拍拍第二张
 VIEW_NEAR_M = 0.5  # 深度灰度图的显示范围（米）：这么近全白
 VIEW_FAR_M = 6.0  # 这么远全黑
 # 判定参数
-# 深度读数与直线距离的允许差（米）。读不出来得更细：深度流每个灰度级是一档，
-# 1.2 m 附近一档约 0.06 m、2 m 附近约 0.09 m，视频压缩还会让整块区域差一档；
-# 读数量的又是目标朝向相机的表面，比目标中心近约 0.05 m
+# 深度读数与按位置算出的视线方向距离的允许差（米）。读不出来得更细：深度流每个灰度级是一档，
+# 1.2 m 附近一档约 0.06 m、2 m 附近约 0.09 m，视频压缩还会让整块区域差一档
 DEPTH_TOL_M = 0.2
 YELLOW_MARGIN = 20  # 像素算作「目标」的门槛：红、绿至少比蓝高出这么多（目标离得远时颜色会变淡）
 # ================================================================
 
 
 def build_default_recipe() -> list[ActorSpec]:
-    """默认配方兜底：地面 + G1（带相机）+ 蓝色方块 + 放在它上面的黄色小方块。"""
+    """默认配方兜底：地面 + H1（带相机）+ 蓝色方块 + 放在它上面的黄色小方块。"""
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
-        ActorSpec(name=_ROBOT, asset_path=G1_CAMERA_ROBOT, position=(0.0, 0.0, 0.0)),
-        ActorSpec(name=_PEDESTAL_KEYWORD, asset_path=BOX_BLUE, position=(TARGET_START_X, 0.0, 0.15)),
+        ActorSpec(name=_ROBOT, asset_path=H1, position=(0.0, 0.0, 0.0)),
+        ActorSpec(name=_PEDESTAL_KEYWORD, asset_path=BOX_BLUE, position=(TARGET_START_X, 0.0, PEDESTAL_Z)),
         ActorSpec(name=_TARGET_KEYWORD, asset_path=CUBE_SMALL, position=(TARGET_START_X, 0.0, TARGET_START_Z)),
     ]
 
@@ -154,7 +156,6 @@ def run_lesson(env: OrcaGymEulerEnv, camera_name: str, target_body: str, output_
         _logger.info(f"[验证] {name}：{detail} {'✓' if ok else '✗'}")
 
     moving = [body for body in env.model.get_body_names() if any(keyword in body for keyword in _MOVE_KEYWORDS)]
-    camera_body = find_body(env, f"{camera_name}_body")
     shot_frames = {FIRST_FRAME: "shot_1", SECOND_FRAME: "shot_2"}
     shots: dict[str, dict[str, np.ndarray]] = {}
 
@@ -171,32 +172,35 @@ def run_lesson(env: OrcaGymEulerEnv, camera_name: str, target_body: str, output_
                 if images["color"] is None or images["depth"] is None:
                     _logger.error(f"[拍照] 第 {frame} 拍没有取到图像")
                     return 1
-                # 位置要在拍照的这一拍记录：之后目标还会被挪动
-                images["camera_pos"] = np.asarray(env.data.body_xpos(camera_body)).copy()
+                # 位置要在拍照的这一拍记录：之后目标还会被挪动，机器人也会倒下
+                images["camera_pose"] = camera_pose(env, camera_name)
                 images["target_pos"] = np.asarray(env.data.body_xpos(target_body)).copy()
                 shots[shot_frames[frame]] = images
     finally:
         camera.close()
 
-    results: list[tuple[str, float, float]] = []  # (名称, 深度读数, 直线距离)
+    results: list[tuple[str, float, float]] = []  # (名称, 深度读数, 视线方向距离)
     for name, images in shots.items():
         rgb = images["color"]
         depth_m = camera.depth_meters(images["depth"])
         heights = depth_m.shape
         save_rgb(rgb, output_dir / f"{name}_color.png")
         save_gray(depth_to_image(depth_m, VIEW_NEAR_M, VIEW_FAR_M), output_dir / f"{name}_depth.png")
-        camera_pos, target_pos = images["camera_pos"], images["target_pos"]
+        (camera_pos, camera_mat), target_pos = images["camera_pose"], images["target_pos"]
         reading = read_target_depth(rgb, depth_m)
         center_distance = float(np.linalg.norm(target_pos - camera_pos))
-        # 深度量的是目标朝向相机的那一面：它比目标中心近半个边长
-        distance = center_distance - TARGET_HALF_M
+        # 深度是沿相机视线量的。深度量到的又是目标朝向相机的那一面：它比目标中心近半个边长。
+        # 所以从目标中心朝相机退半个边长，取这个点，再把「相机 → 这个点」投影到视线上
+        toward_camera = (camera_pos - target_pos) / center_distance
+        facing_point = target_pos + TARGET_HALF_M * toward_camera
+        distance = float((facing_point - camera_pos) @ (-camera_mat[:, 2]))  # 视线方向 = -朝向矩阵的第 3 列
         if reading is None:
             _logger.error(f"[{name}] 画面里找不到黄色目标，读不到它的深度")
             return 1
         results.append((name, reading, distance))
         _logger.info(
             f"[{name}] 目标处深度 {reading:.2f} m；按位置算，目标中心离相机 {center_distance:.2f} m，"
-            f"它朝向相机的那一面约 {distance:.2f} m"
+            f"它朝向相机的那一面在视线方向上约 {distance:.2f} m"
             f"（相机在 {np.round(camera_pos, 2)}，目标在 {np.round(target_pos, 2)}）"
         )
 
@@ -244,7 +248,7 @@ def main() -> int:
     parser.add_argument(
         "--default-scene",
         action="store_true",
-        help="用脚本默认配方摆场景（兜底，地面 + G1 + 蓝色方块上的黄色小方块）；不指定则使用你自己的场景",
+        help="用脚本默认配方摆场景（兜底，地面 + H1 + 蓝色方块上的黄色小方块）；不指定则使用你自己的场景",
     )
     parser.add_argument("--output", default="outputs/lesson_38", help="图像的保存目录")
     args = parser.parse_args()
@@ -258,7 +262,7 @@ def main() -> int:
     _logger.info("=" * 60)
 
     if args.default_scene:
-        _logger.info("[兜底] 使用默认配方重建教学场景（地面 + G1 + 蓝色方块上的黄色小方块）")
+        _logger.info("[兜底] 使用默认配方重建教学场景（地面 + H1 + 蓝色方块上的黄色小方块）")
         clear_scene(args.addr)
         spawn_recipe(args.addr, build_default_recipe())  # 不关闭：教学场景保持存活到仿真结束
 
@@ -267,9 +271,15 @@ def main() -> int:
     target_body = find_body(env, _TARGET_KEYWORD)
     if camera_name is None or target_body is None:
         _logger.error(
-            "本课需要一台带相机的机器人（如 G1：g1_omnipicker_usda）和一个 cube_small 小方块。"
+            "本课需要一台带相机的机器人（H1：h1_usda，要带 camera_head 相机的新版模型）和一个 cube_small 小方块。"
             "把它们拖入场景，或加 --default-scene 运行默认配方。"
         )
+        env.close()
+        return 1
+    try:
+        camera_pose(env, camera_name)  # 课程的对照值要用的相机位置和视线方向
+    except LookupError as exc:
+        _logger.error(f"{exc}本课需要带 camera_head 相机的新版 H1 模型（h1_usda）。")
         env.close()
         return 1
     try:
