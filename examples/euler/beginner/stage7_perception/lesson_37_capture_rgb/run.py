@@ -38,7 +38,7 @@ from orca_gym.log.orca_log import get_orca_logger
 
 from examples.euler.beginner._common import sim_link
 from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, G1_CAMERA_ROBOT
-from examples.euler.beginner._common.camera_link import CameraLink, find_camera, save_rgb
+from examples.euler.beginner._common.camera_link import CameraLink, find_camera, save_rgb, yellow_score
 from examples.euler.beginner._common.discovery import find_body
 from examples.euler.beginner._common.scene_recipe import (
     FLOOR_Z_OFFSET,
@@ -76,12 +76,6 @@ def build_default_recipe() -> list[ActorSpec]:
         ActorSpec(name="box_blue", asset_path=BOX_BLUE, position=(1.2, 0.0, 0.15)),  # 正前方，避开小方块的移动路线
         ActorSpec(name=_TARGET_KEYWORD, asset_path=CUBE_SMALL, position=TARGET_START),
     ]
-
-
-def yellow_score(image: np.ndarray) -> np.ndarray:
-    """每个像素「有多黄」：红、绿通道的较小值减去蓝通道。越黄越大，不黄为负。"""
-    red, green, blue = image[..., 0].astype(int), image[..., 1].astype(int), image[..., 2].astype(int)
-    return np.minimum(red, green) - blue
 
 
 def find_yellowest(image: np.ndarray) -> tuple[int, int, np.ndarray, int]:
