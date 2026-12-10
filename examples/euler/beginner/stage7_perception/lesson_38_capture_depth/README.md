@@ -7,7 +7,9 @@ G1 头顶的相机同时拍一张彩色图和一张深度图，深度图存成�
 2.01 m，深度图里方块的轮廓变小、变暗。
 
 ## 准备
-本课不需要额外订阅：G1 和方块都在 OrcaPlaygroundAssets 包里。
+本课用到的 G1 相机机器人 `g1_omnipicker_usda` 不在 OrcaPlaygroundAssets 包里，
+它在资产库中属于 **G1 Omnipicker** 包，需要在资产库订阅它；方块在
+OrcaPlaygroundAssets 包里。
 深度图需要 `av`、`pillow` 库（安装 orca_gym 的 `sensors` 扩展即带）。
 
 ## 运行

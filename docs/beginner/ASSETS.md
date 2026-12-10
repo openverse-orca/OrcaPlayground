@@ -39,15 +39,17 @@
 | `gripper` | 平行双指夹爪（2 位置伺服指 kp=100 kv=8，ctrl=合拢量 0–0.175 m；门型架台座——结构避让待夹物活动区，见源 XML 注释） | 36（阶段 6 操作分支，45 规划） |
 | `go2` | Unitree Go2（URDF + 网格；12 个力矩电机，hip/thigh ±23.7 N·m、calf ±45.4 N·m） | 03/05/06 **仅加载观看**；35 课 PD 力矩控制摆姿态 |
 | `h1` | H1 人形机器人（源资产） | 03 **仅加载观看** |
-| `g1_omnipicker` | G1 人形机器人，自带三台相机 `camera_head` / `camera_left` / `camera_right`（640×480、视场角 90°，采集默认关闭；相机课的唯一载体，资产库里没有独立的相机资产）。不加控制会倒下。深度流读出的是沿相机正前方的距离，须经 `_common/camera_link.py` 的 `depth_meters` 换算成米（含灰度范围还原）；约 0.78 m 以内读不出、读数按档位跳变（1.2 m 附近一档约 0.06 m、2 m 附近约 0.09 m） | 37、38（阶段 7 拍照、深度） |
 
 > 教具物理参数与课程理论数字逐位对应（例：`pendulum_position` 的 kp/kv 正是 27 课静差公式参数）。修改教具参数前请先阅读对应课程 README，避免破坏"实测命中理论"的教学验证链。
 
-## 外部订阅包资产（阶段 6 毕业挑战）
+## 外部订阅包资产（不在 OrcaPlaygroundAssets 包里）
+
+> 新手课程新增的资产应仅限于 OrcaPlaygroundAssets 包。下表两个资产是现有课程中的例外，是否保留待定。
 
 | 资产 | 说明 | 元数据 | 使用课程 |
 |---|---|---|---|
 | `robot_allcollisions`（microduck 鸭子） | 14 自由度鸭子形机器人（两腿 10 + 脖子头 4）。**不在 OrcaPlaygroundAssets 包里**，需在资产库另行订阅 `robot_allcollisions_colour` 并同步资产 | 实际路径 `assets/cb9b36b102080fdd/default_project/prefabs/robot_allcollisions_usda`；关节序与 home 姿态见 36 课 `run.py` 的 `DUCK_JOINT_NAMES` / `DUCK_HOME_POSE`；关节执行器 14 个（位置伺服；增益在导入后变为 kp=1、kv=0，与模型文件里的 kp=50 不一致）；传感器在导入后保留，但引擎里的传感器名带 actor 前缀（如 `duck_1_imu_ang_vel`）：陀螺仪 `imu_ang_vel`、姿态 `orientation`、加速度计 `imu_accel`；对应课程 39 | 39 |
+| `g1_omnipicker`（G1 相机机器人） | G1 人形机器人，自带三台相机 `camera_head` / `camera_left` / `camera_right`（640×480、视场角 90°，采集默认关闭）。**不在 OrcaPlaygroundAssets 包里**：它虽然与教具同在一个路径前缀下，但在资产库中属于单独的 **G1 Omnipicker** 包，需另行订阅。OrcaPlaygroundAssets 包里目前没有任何自带相机的资产（2026-12-10 逐个核对）。不加控制会倒下。深度流读出的是沿相机正前方的距离，须经 `_common/camera_link.py` 的 `depth_meters` 换算成米（含灰度范围还原）；约 0.78 m 以内读不出、读数按档位跳变（1.2 m 附近一档约 0.06 m、2 m 附近约 0.09 m） | 实际路径 `assets/e071469a36d3c8aa/default_project/prefabs/g1_omnipicker_usda`；对应课程 37、38 | 37、38 |
 
 ## 机器人模型（⚠ 超出已发布课程范围）
 

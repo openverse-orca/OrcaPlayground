@@ -7,7 +7,9 @@ y=292)，RGB 是 (216, 194, 127)。**挪动黄色小方块后再拍**——最�
 移到 (x=266, y=318)，移动了约 105 像素。两张照片存成 PNG，可以直接打开。
 
 ## 准备
-本课不需要额外订阅：G1 和小方块都在 OrcaPlaygroundAssets 包里。
+本课用到的 G1 相机机器人 `g1_omnipicker_usda` 不在 OrcaPlaygroundAssets 包里，
+它在资产库中属于 **G1 Omnipicker** 包，需要在资产库订阅它；小方块在
+OrcaPlaygroundAssets 包里。
 照片需要 `av`、`pillow` 库（安装 orca_gym 的 `sensors` 扩展即带）。
 
 ## 运行
