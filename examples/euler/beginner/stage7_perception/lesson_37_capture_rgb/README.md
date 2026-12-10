@@ -7,9 +7,10 @@ y=328)，RGB 是 (235, 218, 142)。**挪动黄色小方块后再拍**——最�
 移到约 (x=270, y=354)，移动了约 100 像素。两张照片存成 PNG，可以直接打开。
 
 ## 准备
-本课用到的 H1 人形机器人 `h1_usda` 和小方块都在 OrcaPlaygroundAssets 包里。
-H1 要用**带相机的新版模型**：相机 `camera_head` 装在躯干正前方，朝前下方
-俯视 30°。同步资产包后需重启 OrcaLab 才生效。
+小方块在 OrcaPlaygroundAssets 包里。带相机的新版 H1 还没有上架，上架前
+课程使用 **OrcaLab 本地导入**的资产：在 OrcaLab 里导入仓库中的
+`examples/euler/beginner/assets/PlayGroundAssets/h1.xml` 即可。相机 `camera_head`
+装在 H1 躯干正前方，朝前下方俯视 30°。
 照片需要 `av`、`pillow` 库（安装 orca_gym 的 `sensors` 扩展即带）。
 
 ## 运行
@@ -75,7 +76,7 @@ save_rgb(image, "outputs/lesson_37/photo_1.png")
 |---|---|
 | 日志出现「WebSocket connect attempt 1/3 failed」后继续运行 | 引擎的推流端口要等仿真开始才就绪，第一次连接会被拒绝，1 秒后自动重试成功，不影响结果 |
 | 日志出现「彩色帧没有取到」 | 这一帧被跳过或解码失败；照片没有存盘时会直接报错退出，重跑即可 |
-| 提示「本课需要一台带相机的机器人（H1：h1_usda，要带 camera_head 相机的新版模型）和一个 cube_small 小方块」 | 场景里缺相机或小方块——确认已同步新版 OrcaPlaygroundAssets 包并重启 OrcaLab，再拖入 H1（`h1_usda`）和小方块，或加 --default-scene |
+| 提示「本课需要一台带相机的机器人（H1：h1_usda，要带 camera_head 相机的新版模型）和一个 cube_small 小方块」 | 场景里缺相机或小方块——在 OrcaLab 里本地导入带相机的 `h1.xml`，再拖入 H1（`h1_usda`）和小方块，或加 --default-scene |
 | 照片是斜的，或者看不到地面 | 拍照时机器人已经倒下。本课两张照片都在开场 0.3 秒内拍完；把 `SECOND_PHOTO_FRAME` 改大就会拍到倒下的过程 |
 | 想拍自己的场景 | 去掉 --default-scene 直接运行：课程使用 OrcaLab 当前场景，优先用 `camera_head`，没有就用场景里的第一台相机 |
 

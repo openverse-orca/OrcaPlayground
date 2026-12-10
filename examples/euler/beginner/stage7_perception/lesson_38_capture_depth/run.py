@@ -35,7 +35,7 @@ from orca_gym.environment.euler.orca_gym_euler_env import OrcaGymEulerEnv
 from orca_gym.log.orca_log import get_orca_logger
 
 from examples.euler.beginner._common import sim_link
-from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, H1
+from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, H1_CAMERA
 from examples.euler.beginner._common.camera_link import (
     CameraLink,
     camera_pose,
@@ -87,7 +87,7 @@ def build_default_recipe() -> list[ActorSpec]:
     """默认配方兜底：地面 + H1（带相机）+ 蓝色方块 + 放在它上面的黄色小方块。"""
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
-        ActorSpec(name=_ROBOT, asset_path=H1, position=(0.0, 0.0, 0.0)),
+        ActorSpec(name=_ROBOT, asset_path=H1_CAMERA, position=(0.0, 0.0, 0.0)),
         ActorSpec(name=_PEDESTAL_KEYWORD, asset_path=BOX_BLUE, position=(TARGET_START_X, 0.0, PEDESTAL_Z)),
         ActorSpec(name=_TARGET_KEYWORD, asset_path=CUBE_SMALL, position=(TARGET_START_X, 0.0, TARGET_START_Z)),
     ]

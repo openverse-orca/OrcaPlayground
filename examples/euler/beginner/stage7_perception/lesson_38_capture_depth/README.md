@@ -7,9 +7,10 @@ H1 躯干正前方的相机同时拍一张彩色图和一张深度图，深度�
 1 m** 再拍，读数变成 2.38 m，深度图里方块的轮廓变小、变暗。
 
 ## 准备
-本课用到的 H1 人形机器人 `h1_usda` 和方块都在 OrcaPlaygroundAssets 包里。
-H1 要用**带相机的新版模型**：相机 `camera_head` 装在躯干正前方，朝前下方
-俯视 30°。同步资产包后需重启 OrcaLab 才生效。
+方块在 OrcaPlaygroundAssets 包里。带相机的新版 H1 还没有上架，上架前
+课程使用 **OrcaLab 本地导入**的资产：在 OrcaLab 里导入仓库中的
+`examples/euler/beginner/assets/PlayGroundAssets/h1.xml` 即可。相机 `camera_head`
+装在 H1 躯干正前方，朝前下方俯视 30°。
 深度图需要 `av`、`pillow` 库（安装 orca_gym 的 `sensors` 扩展即带）。
 
 ## 运行
@@ -77,7 +78,7 @@ target_depth = float(np.median(depth_m[target_pixels]))
 | 深度图整体偏暗、看不清层次 | 把配方区 `VIEW_FAR_M` 改小，压缩显示范围 |
 | 目标离相机不到约 0.8 m 时读数停在 0.75 m 左右 | 当前版本的深度解码在近距离有截断，小于约 0.78 m 的像素都读作约 0.75 m。把目标放远一点 |
 | 日志出现「彩色帧没有取到」或「深度帧没有取到」 | 这一帧被跳过或解码失败，重跑即可 |
-| 提示「本课需要一台带相机的机器人（H1：h1_usda，要带 camera_head 相机的新版模型）和一个 cube_small 小方块」 | 场景里缺相机或小方块——确认已同步新版 OrcaPlaygroundAssets 包并重启 OrcaLab，再拖入 H1（`h1_usda`）和小方块，或加 --default-scene |
+| 提示「本课需要一台带相机的机器人（H1：h1_usda，要带 camera_head 相机的新版模型）和一个 cube_small 小方块」 | 场景里缺相机或小方块——在 OrcaLab 里本地导入带相机的 `h1.xml`，再拖入 H1（`h1_usda`）和小方块，或加 --default-scene |
 | 想用自己的场景 | 去掉 --default-scene 直接运行：课程使用 OrcaLab 当前场景，量的是场景里的 cube_small，挪动时它和场景里的 box_blue 一起沿 x 轴移动 |
 
 ## 参见

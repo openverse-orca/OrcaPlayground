@@ -38,7 +38,7 @@ from orca_gym.environment.euler.orca_gym_euler_env import OrcaGymEulerEnv
 from orca_gym.log.orca_log import get_orca_logger
 
 from examples.euler.beginner._common import sim_link
-from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, H1
+from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, H1_CAMERA
 from examples.euler.beginner._common.camera_link import CameraLink, find_camera, save_rgb, yellow_score
 from examples.euler.beginner._common.discovery import find_body
 from examples.euler.beginner._common.scene_recipe import (
@@ -73,7 +73,7 @@ def build_default_recipe() -> list[ActorSpec]:
     """默认配方兜底：地面 + H1（带相机）+ 蓝色方块 + 黄色小方块。"""
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
-        ActorSpec(name=_ROBOT, asset_path=H1, position=(0.0, 0.0, 0.0)),
+        ActorSpec(name=_ROBOT, asset_path=H1_CAMERA, position=(0.0, 0.0, 0.0)),
         # 正前方，避开小方块的移动路线；生成点在方块底面，贴着地面放
         ActorSpec(name="box_blue", asset_path=BOX_BLUE, position=(1.2, 0.0, 0.005)),
         ActorSpec(name=_TARGET_KEYWORD, asset_path=CUBE_SMALL, position=TARGET_START),
