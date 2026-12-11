@@ -6,8 +6,8 @@ scene_mode: flexible
 prerequisites: [lesson_37_capture_rgb]
 entry: python -m examples.euler.beginner.stage7_perception.lesson_38_capture_depth.run
 asset_packages: [OrcaPlaygroundAssets]
-expected_result: 用 H1 自带的 camera_head（躯干正前方、俯视 30°）同时取彩色图和深度图，深度图存成灰度图（近亮远暗，天空为黑）——深度图与彩色图尺寸相同；天空读数约 594 m（量程上限）；近处地面约 1.3 m，远处地面约 2.8 m。黄色小方块放在蓝色方块上、目标中心离相机约 1.7 m：目标处深度读数约 1.52 m，按位置算（目标朝向相机的那一面沿视线方向的距离）约 1.56 m（相差约 0.04 m）；把目标沿 x 轴挪远 1 m 后读数约 2.38 m，按位置算约 2.46 m
-challenge: 挪远预测——TARGET_SHIFT_X 由 1.0 改成 2.0（目标从 1.2 m 远挪到 3.2 m 远），先预测：第二次的读数是多少（约 3.31 m，按位置算约 3.39 m；比挪动前多约 1.8 m，因为目标不在画面中央、读数又是分档的）、第二张深度图里目标的轮廓有什么变化（变小、变暗）
+expected_result: 用相机支架 camera_stand 自带的 camera_head（离地 1.74 m、俯视 30°）同时取彩色图和深度图，深度图存成灰度图（近亮远暗，天空为黑）——深度图与彩色图尺寸相同；天空读数约 594 m（量程上限）；近处地面约 1.3 m，远处地面约 2.8 m。黄色小方块放在蓝色方块上、目标中心离相机约 1.7 m：目标处深度读数约 1.52 m，按位置算（目标朝向相机的那一面沿视线方向的距离）约 1.56 m（相差约 0.04 m）；把目标沿 x 轴挪远 1 m 后读数约 2.33 m，按位置算约 2.42 m
+challenge: 挪远预测——TARGET_SHIFT_X 由 1.0 改成 2.0（目标从 1.2 m 远挪到 3.2 m 远），先预测：第二次的读数是多少（约 3.20 m，按位置算约 3.30 m；比挪动前多约 1.7 m，因为目标不在画面中央、读数又是分档的）、第二张深度图里目标的轮廓有什么变化（变小、变暗）
 challenge_type: predict
 rebuild_scene: false
 tunable_params:
@@ -19,7 +19,7 @@ tunable_params:
     unit: 米（深度灰度图的显示范围上限）
   - name: --default-scene
     default: false
-    unit: 布尔开关（自动摆地面 + H1 + 蓝色方块上的黄色小方块）
+    unit: 布尔开关（自动摆地面 + 相机支架 + 蓝色方块上的黄色小方块）
   - name: --output
     default: outputs/lesson_38
     unit: 目录（图像保存位置）

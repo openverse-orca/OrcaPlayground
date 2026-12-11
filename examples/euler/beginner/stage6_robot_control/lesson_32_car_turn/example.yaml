@@ -6,8 +6,8 @@ scene_mode: flexible
 prerequisites: [lesson_31_car_forward]
 entry: python -m examples.euler.beginner.stage6_robot_control.lesson_32_car_turn.run
 asset_packages: [OrcaPlaygroundAssets]
-expected_result: 三幕——原地转（开环 ωz=1.2、定时 1.31 s）：实测转角 ≈90°±5°，实测转速命中 2·(±3.0)·r/b=1.2 rad/s；圆弧（开环 vx=0.4、ωz=0.4）：R=vx/ωz=1 m，8 s 累计转角 ≈3.2 rad±10%；航向闭环（P）：目标 180° 收敛 ±2° 并顶住，用时对照"满速段+指数尾巴"估算。差速公式 v=(vx∓ωz·b/2)/r 一式覆盖三幕
-challenge: 走最短的弧——TARGET_DEG 180.0→-170.0（从幕 2 结束 ≈+183° 出发），先预测：wrap 后误差 +7°（不绕 353° 远路）、收敛用时比幕 3 短得多（全程慢速段），写下预测运行对照
+expected_result: 三幕——原地转（开环 ωz=1.2、定时 1.31 s）：实测转角约 85°（目标 90°，开环定时偏少约 5.5°），实测转速命中 2·(±3.0)·r/b=1.2 rad/s；圆弧（开环 vx=0.4、ωz=0.4）：R=vx/ωz=1 m，8 s 累计转角 ≈3.2 rad±10%；航向闭环（P）：从约 −100°（幕 1 实测 84.5° 加幕 2 的约 176°）出发、目标 180°，误差约 80°，收敛 ±2° 并顶住（实测收敛用时约 3.4 s）。差速公式 v=(vx∓ωz·b/2)/r 一式覆盖三幕
+challenge: 走最短的弧——TARGET_DEG 180.0→0.0（从幕 1、幕 2 累计后的朝向约 260°，读出来约 −100° 出发），先预测：不卷回时误差 −260°、卷回后 +100°（不绕 260° 远路）、收敛用时比默认幕 3 略长（实测 3.8 s 对 3.4 s），写下预测运行对照
 challenge_type: predict
 rebuild_scene: false
 tunable_params:

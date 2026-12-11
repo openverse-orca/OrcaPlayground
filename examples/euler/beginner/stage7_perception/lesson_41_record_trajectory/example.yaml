@@ -1,0 +1,25 @@
+id: 41
+title: 记录一次运动
+stage: 7
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_34_follow_waypoints, lesson_40_measure_target_distance]
+entry: python -m examples.euler.beginner.stage7_perception.lesson_41_record_trajectory.run
+asset_packages: [OrcaPlaygroundAssets]
+expected_result: 小车沿 34 课回字形路线巡航并逐拍记录（每 5 拍一行，即 0.05 s 一行）——4 个路标全部到达，共 1931 拍、记下 386 行；记录存为 outputs/lesson_41/trajectory.csv（列：t, x, y, yaw, vx, wz, speed）。读回后每行间隔 0.05 s、总时长约 19.3 s，按文件算出的路程 7.15 m（巡航时实测 7.15 m，差 0.006 m）；俯视图 path.png 中轨迹离前三个路标最近 0.16–0.17 m，离出发点 0.00 m
+challenge: 稀疏记录预测——RECORD_EVERY 由 5 改成 50（每 0.5 s 一行），先预测：记录表有多少行（38 行：1931 ÷ 50）、按文件算出的路程是多少（6.83 m，比实测 7.15 m 少 0.33 m，拐角被相邻两行之间的直线切掉）、用第 42 课回放会怎样（状态回放仍与记录一致但每 0.5 s 才挪一下；指令回放最多相差约 0.82 m，默认记录是 57 mm），写下预测运行对照
+challenge_type: predict
+rebuild_scene: false
+tunable_params:
+  - name: RECORD_EVERY
+    default: 5
+    unit: 拍（每隔多少拍记一行；一拍 0.01 s）
+  - name: WAYPOINTS
+    default: '[(2.0, 0.0), (2.0, 2.0), (0.0, 2.0), (0.0, 0.0)]'
+    unit: 巡航路标列表（世界坐标，米）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关（自动摆地面 + 小车 + 路标）
+  - name: --output
+    default: outputs/lesson_41/trajectory.csv
+    unit: 文件路径（记录文件的保存位置）

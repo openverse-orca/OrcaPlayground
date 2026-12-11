@@ -6,8 +6,8 @@ scene_mode: flexible
 prerequisites: [lesson_27_position_control, lesson_30_pd_control]
 entry: python -m examples.euler.beginner.stage6_robot_control.lesson_35_arm_joint_motion.run
 asset_packages: [OrcaPlaygroundAssets]
-expected_result: 三幕 Go2 摆姿态——幕 1 阶跃指令（站高 → 趴低，目标一次发出）：峰值跟踪误差 57.5°（行程 67.1°）、2 拍力矩顶在上限、过冲 10.6°；幕 2 轨迹插值（同一起终点，1.5 s 平滑过渡）：峰值误差 2.9°、力矩顶到上限 0 拍、过冲 0.0°；幕 3 姿态序列（趴低 → 站立 → 站高 → 站立）：机身高度 0.18 → 0.29 → 0.38 → 0.29 m，全程最大倾斜 ≤ 5°（实测 1.1°）。段末误差 2-3° 为扛自重的静差
-challenge: 掀翻预测——START_POSE 与 STEP_TARGET 对调（趴低 → 站高），先预测：阶跃指令下机器狗会怎样（被掀翻——力矩顶到上限 9 拍、机身最大倾斜 180°）、同一段改用插值过渡还能否站稳（能——峰值误差 4.2°、力矩顶到上限 0 拍、倾斜 1.1°），写下预测运行对照
+expected_result: 三幕 Go2 摆姿态——幕 1 阶跃指令（站高 → 趴低，目标一次发出）：峰值跟踪误差 57.5°（行程 67.1°）、2 拍力矩顶在上限、过冲 10.6°；幕 2 轨迹插值（同一起终点，1.5 s 平滑过渡）：峰值误差 3.0°、力矩顶到上限 0 拍、过冲 0.1°；幕 3 姿态序列（趴低 → 站立 → 站高 → 站立）：机身高度 0.18 → 0.29 → 0.38 → 0.29 m，全程最大倾斜 ≤ 5°（实测 1.1°）。段末误差 2-3° 为扛自重的静差
+challenge: 掀翻预测——START_POSE 与 STEP_TARGET 对调（趴低 → 站高），先预测：阶跃指令下机器狗会怎样（被掀翻——力矩顶到上限 9 拍、机身最大倾斜 180°）、同一段改用插值过渡还能否站稳（能——峰值误差 4.4°、力矩顶到上限 0 拍、倾斜 1.1°），写下预测运行对照
 challenge_type: predict
 rebuild_scene: false
 tunable_params:
@@ -17,6 +17,9 @@ tunable_params:
   - name: MOVE_DURATION
     default: 1.5
     unit: 秒（幕 2/3 每段过渡时长）
+  - name: INTERP_SETTLE_S
+    default: 0.5
+    unit: 秒（插值到位后再观察多久，不计入过渡时长）
   - name: KP / KD
     default: 'KP hip 100 / thigh 100 / calf 150；KD hip 1.0 / thigh 1.5 / calf 2.0'
     unit: PD 增益（每类关节一组；增益过低时机身下沉、腿外撇）

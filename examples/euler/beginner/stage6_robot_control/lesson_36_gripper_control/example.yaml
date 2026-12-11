@@ -7,7 +7,7 @@ prerequisites: [lesson_30_pd_control, lesson_35_arm_joint_motion]
 entry: python -m examples.euler.beginner.stage6_robot_control.lesson_36_gripper_control.run
 asset_packages: [OrcaPlaygroundAssets]
 expected_result: 三幕开合——近距 c=0.10：双指精确到位 ±0.002 m（水平滑轨无静差，对照 27 课摆的静差来源）；合拢 c=0.15：停在 ≈0.127（= 0.19−0.05−0.015 + 接触渗透），开口 96-100 mm（±5，50 Hz 控制周期下软接触渗透 1-2 mm）量出 cube_small 宽度，未走完 ≈0.023 → 夹持力 = kp×0.023 ≈ 2.3 N/指（27 课静差公式反用）；松开 c=0：行程归零、开口 350 mm 全开。接触是"走到指令"与"停在物面"的分界
-challenge: 换物体宽度——cube_small 换 box_blue 缩放到 0.18 m（OBJECT_SCALE=0.6）、EXPECTED_WIDTH 改 0.180，先预测三问：同指令 c=0.15 停在哪（0.085）、夹持力多大（6.5 N/指，是窄物约 2.6 倍）、想温柔到 2.5 N 该给多少（c=0.11），写下预测运行对照——同一指令对不同宽度产生全然不同的停点与力
+challenge: 换物体宽度——cube_small 换 box_blue 缩放到 0.18 m（OBJECT_SCALE=0.6）、EXPECTED_WIDTH 改 0.180，先预测三问：同指令 c=0.15 停在哪（几何 0.085，实测 0.087）、夹持力多大（几何 6.5 N/指，实测 6.3 N/指、约为窄物的 2.7 倍）、想温柔到 2.5 N 该给多少（c=0.11，实测 2.4 N/指、开口约 179 mm），写下预测运行对照——同一指令对不同宽度产生全然不同的停点与力
 challenge_type: swap
 rebuild_scene: false
 tunable_params:

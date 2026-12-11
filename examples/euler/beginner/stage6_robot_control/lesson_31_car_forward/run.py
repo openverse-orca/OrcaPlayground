@@ -55,8 +55,8 @@ _CHASSIS_KEYWORD = "chassis"  # 差速小车底盘 body（car_diff 教具）
 # 动作缩放契约：目标轮速 = 轮子 home + 动作 × ACTION_SCALE
 ACTION_SCALE: float = 10.0  # 缩放（rad/s 每 1 份动作）
 WHEEL_HOME: float = 0.0  # 轮子 home：静止小车的原位轮速，恰为 0
-ACTION_SLOW: float = 0.5  # 幕 1 动作：0.5 × 10 = 5 rad/s → 0.30 m/s
-ACTION_FAST: float = 1.0  # 幕 2 动作：1.0 × 10 = 10 rad/s → 0.60 m/s
+ACTION_SLOW: float = 0.5  # 幕 1 动作：0.5 × 10 = 5 rad/s → 0.25 m/s
+ACTION_FAST: float = 1.0  # 幕 2 动作：1.0 × 10 = 10 rad/s → 0.50 m/s
 WATCH_S: float = 3.0  # 每幕观察时长（s）
 _START_POS: tuple[float, float] = (-2.2, 0.0)  # 出发角：全幕行程 ≈2.7 m 不出 5×5 地面
 REPORT_INTERVAL_S: float = 0.5  # 读数打印间隔（s）

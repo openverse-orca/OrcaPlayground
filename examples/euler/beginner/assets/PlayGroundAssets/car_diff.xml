@@ -9,16 +9,17 @@
       ├─ 左/右驱动轮（x=0, y=±0.125，铰链轴沿 y）各配 velocity 执行器
       ├─ 前/后滚珠（x=±0.14, z=-0.018，低摩擦球）：撑地防俯仰，转向时打滑
       └─ 车头红色小盒：朝向标记（FR-A07——转弯时看得清车头朝哪）
-    造型（第四轮，视口实测校色）：V1 设计稿的 MJCF 落地首版在
-    OrcaLab 视口被否——**视口光照会把颜色洗白**（青绿 0.16/0.62/0.56
-    洗成薄荷白、橙 0.91/0.44/0.32 洗成土黄），盒身高 0.08 配轮径 0.10
-    显得"车高轮小"。本轮修正：①色值一律 ×≈0.5 深化（teal 车身
-    0.04/0.38/0.34、焙茶橙 0.75/0.28/0.10、轮近黑 0.05）；②车身
-    压扁加宽 0.32×0.20×0.06——轮高≈车高，"趴地"比例；③轮加宽到
-    0.06、内沿没入车身 5 mm（轮拱感）；④删除前脸白色符号条
-    （白色小件在过曝环境里读作歪胶布）。深鸭绿顶板与橙毂盖保留。
-    前几版被否记录：浅蓝（寡淡）、出租车黄（扎眼撞红）、V1 首落
-    （洗白+比例失调）。设计稿见 .trae_history/car_design_v1_teal.jpg。
+    造型（第五轮，V1 设计稿落地 + sand3d 网格化）：按设计稿
+    （.trae_history/car_design_v1_teal.jpg）做低趴圆角楔形车身——车头
+    端面内收斜切下压、车顶中央内凹圆角盖板（电池仓盖语义，与顶面
+    齐平略凹）、车头一枚橙色圆角按钮块（FR-A07 朝向标记）、超大
+    圆盘轮（近黑胎 + 封闭圆盘毂盖 + 毂心一枚橙色小圆点）。配色沿用
+    第四轮视口实测校色定稿（深鸭绿车身 + 焙茶橙点缀 + 近黑轮）。
+    白色丝印符号不做（第四轮已否决：白色小件在过曝环境里读作歪胶布）。
+    网格源程序 car_diff/build_car.py（重新生成的命令写在脚本开头）。
+    网格只负责显示；碰撞、质量、伺服、教学数字全部不变：底盘碰撞
+    盒与轮碰撞球为隐形（group=3），尺寸质量照旧，31–34 课的
+    车速/转速/半径验证数字不受影响。
 
   差速运动学（33 课「指令 → 轮速」的换算依据）：
       v_左 = vx − ωz·b/2      v_右 = vx + ωz·b/2
@@ -73,45 +74,62 @@
     34 follow_waypoints / 46 stop_before_obstacle：目标点巡航与遇障停车
   -->
 
-  <compiler angle="radian"/>
+  <compiler angle="radian" meshdir="car_diff"/>
   <option integrator="implicitfast"/>
   <default>
     <joint type="hinge" damping="0"/>
   </default>
 
+  <asset>
+    <!-- 第四轮视口校色定稿色值（视口光照洗白，色值 ×0.5 深化，见头部注释） -->
+    <material name="car_teal" rgba="0.04 0.38 0.34 1"/>
+    <material name="car_teal_dark" rgba="0.03 0.30 0.27 1"/>
+    <material name="car_orange" rgba="0.75 0.28 0.10 1"/>
+    <material name="car_dark" rgba="0.05 0.05 0.06 1"/>
+    <material name="car_hub" rgba="0.22 0.22 0.24 1"/>
+    <!-- sand3d 网格（car_diff/build_car.py 生成，Z-up、米；原点见各 geom） -->
+    <mesh name="car_body" file="car_body.obj"/>
+    <mesh name="car_lid" file="car_lid.obj"/>
+    <mesh name="car_nose" file="car_nose.obj"/>
+    <mesh name="wheel_tire" file="wheel_tire.obj"/>
+    <mesh name="wheel_hub" file="wheel_hub.obj"/>
+    <mesh name="hub_dot" file="hub_dot.obj"/>
+  </asset>
+
   <worldbody>
     <body name="chassis">
       <freejoint name="base_joint"/>
 
-      <!-- 底盘：深鸭绿扁盒 0.32 × 0.20 × 0.06 m（size 为半边长），0.9 kg
-           ——色值按视口洗白效应 ×0.5 深化（原 0.16/0.62/0.56 渲染成薄荷白） -->
-      <geom name="chassis_box" type="box" size="0.16 0.10 0.03" mass="0.9" rgba="0.04 0.38 0.34 1"/>
+      <!-- 底盘碰撞体：隐形（group=3），0.32 × 0.20 × 0.06 m（size 为半边长），
+           0.9 kg——碰撞与质量同旧版方盒，仅显示交给网格 -->
+      <geom name="chassis_box" type="box" size="0.16 0.10 0.03" mass="0.9" group="3" rgba="0.04 0.38 0.34 1"/>
 
-      <!-- 顶部内嵌面板（V1 视觉元素）：再深一号的鸭绿薄板，纯视觉 -->
-      <geom name="top_deck" type="box" size="0.11 0.075 0.003" pos="0 0 0.032" mass="0" contype="0" conaffinity="0" rgba="0.03 0.30 0.27 1"/>
-
-      <!-- 车头按钮块（V1 视觉元素，FR-A07 朝向标记）：焙茶橙，加厚成"按钮" -->
-      <geom name="heading_marker" type="box" size="0.02 0.05 0.009" pos="0.13 0 0.037" mass="0" rgba="0.75 0.28 0.10 1"/>
+      <!-- 视觉（V1 设计稿造型）：楔形圆角车身（车头斜切下压）+ 车顶内嵌
+           盖板（凹槽内、比车顶低 1 mm）+ 车头橙色按钮块（FR-A07 朝向标记，
+           凸出端面 7 mm），均为纯显示（mass=0，原点 = chassis 原点） -->
+      <geom name="car_body_visual" type="mesh" mesh="car_body" material="car_teal" mass="0" contype="0" conaffinity="0" group="1"/>
+      <geom name="car_lid_visual" type="mesh" mesh="car_lid" material="car_teal_dark" mass="0" contype="0" conaffinity="0" group="1"/>
+      <geom name="car_nose_visual" type="mesh" mesh="car_nose" material="car_orange" mass="0" contype="0" conaffinity="0" group="1"/>
 
       <!-- 左驱动轮：铰链绕 y 自旋，ωy > 0 → 前进 +x。
-           视觉=近黑加宽圆柱（宽 0.06，内沿没入车身成轮拱感）；
-           碰撞=隐形球（group=3，r=0.05 与视觉半径一致）——单点
-           接触是差速运动学成立的前提，见头部注释「碰撞设计」；
-           色值按视口洗白效应深化（原 0.20 灰渲染成浅灰纸片轮） -->
+           视觉=圆角轮胎 + 封闭圆盘毂盖 + 毂心橙点（V1 设计稿：盘面极简，
+           仅中心一枚小圆点）；碰撞=隐形球（group=3，r=0.05 与视觉半径
+           一致）——单点接触是差速运动学成立的前提，见头部注释「碰撞设计」 -->
       <body name="wheel_left" pos="0 0.125 0">
         <joint name="wheel_left_joint" axis="0 1 0"/>
-        <geom name="wheel_left_visual" type="cylinder" size="0.05 0.03" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.05 0.05 0.06 1"/>
+        <geom name="wheel_left_visual" type="mesh" mesh="wheel_tire" material="car_dark" mass="0" contype="0" conaffinity="0" group="1"/>
         <geom name="wheel_left_collision" type="sphere" size="0.05" mass="0.15" group="3" rgba="0.05 0.05 0.06 1"/>
-        <!-- 橙色毂盖（V1 视觉元素）：比轮面宽 2 mm 露头，随轮同转，纯视觉 -->
-        <geom name="wheel_left_hub" type="cylinder" size="0.013 0.031" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.75 0.28 0.10 1"/>
+        <geom name="wheel_left_hub" type="mesh" mesh="wheel_hub" material="car_hub" mass="0" contype="0" conaffinity="0" group="1"/>
+        <geom name="wheel_left_dot" type="mesh" mesh="hub_dot" material="car_orange" mass="0" contype="0" conaffinity="0" group="1"/>
       </body>
 
       <!-- 右驱动轮：与左轮镜像（y = −0.125），铰链轴同为 +y、同号同向 -->
       <body name="wheel_right" pos="0 -0.125 0">
         <joint name="wheel_right_joint" axis="0 1 0"/>
-        <geom name="wheel_right_visual" type="cylinder" size="0.05 0.03" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.05 0.05 0.06 1"/>
+        <geom name="wheel_right_visual" type="mesh" mesh="wheel_tire" material="car_dark" mass="0" contype="0" conaffinity="0" group="1"/>
         <geom name="wheel_right_collision" type="sphere" size="0.05" mass="0.15" group="3" rgba="0.05 0.05 0.06 1"/>
-        <geom name="wheel_right_hub" type="cylinder" size="0.013 0.031" euler="1.5708 0 0" mass="0" contype="0" conaffinity="0" group="1" rgba="0.75 0.28 0.10 1"/>
+        <geom name="wheel_right_hub" type="mesh" mesh="wheel_hub" material="car_hub" mass="0" contype="0" conaffinity="0" group="1"/>
+        <geom name="wheel_right_dot" type="mesh" mesh="hub_dot" material="car_orange" mass="0" contype="0" conaffinity="0" group="1"/>
       </body>
 
       <!-- 前后滚珠：低摩擦球（滑动 0.2），比轮底高 2 mm——只在俯仰时接手防翘头，

@@ -22,7 +22,7 @@
 
 验证点:
     1. 幕 1 原地转：指令 ωz=1.2 rad/s（轮速 ±3.0）→ 实测转速
-       ≈1.2 rad/s；定时 1.31 s 停 → 转角 ≈90°（开环，±5°）
+       ≈1.2 rad/s；定时 1.31 s 停 → 转角约 85°（目标 90°，开环定时偏少约 5.5°）
     2. 幕 2 圆弧：vx=0.4、ωz=0.4 → R=1 m，8 s 累计转角 ≈3.2 rad（±10%）
     3. 幕 3 闭环：目标 180°，P 控制收敛到 ±2° 且顶住——反馈把瞬态与
        打滑的误差全部吃掉（开环定时的"≈"变成闭环的"="）
@@ -54,7 +54,7 @@ _CHASSIS_KEYWORD = "chassis"  # 差速小车底盘 body（car_diff 教具）
 
 # ======================= 配方区（改这里） =======================
 # 幕 1 原地转向（开环定时）
-WZ_SPIN: float = 1.2  # 原地转向指令 ωz（rad/s）→ 轮速 ±WZ_SPIN·b/2/r = ±2.5
+WZ_SPIN: float = 1.2  # 原地转向指令 ωz（rad/s）→ 轮速 ±WZ_SPIN·b/2/r = ±3.0
 SPIN_TARGET_DEG: float = 90.0  # 目标转角（度）
 # 幕 2 圆弧转弯（开环）
 VX_ARC: float = 0.4  # 圆弧前进速度（m/s）
@@ -66,6 +66,7 @@ K_HEADING: float = 2.0  # 航向 P 增益（rad/s 每 rad 误差）
 WZ_MAX: float = 0.8  # 转向指令限幅（rad/s）
 SETTLE_DEG: float = 2.0  # 判稳误差带（度）
 SETTLE_HOLD_S: float = 1.0  # 在误差带内持续多久算稳（s）
+HEADING_TIMEOUT_S: float = 60.0  # 幕 3 超时（s）：增益太小或小车被卡时防死循环
 # ================================================================
 
 
@@ -109,7 +110,7 @@ def spin_open_loop(
         sim_link.pace((frames + frame) * env.dt, wall_start)
     turned = np.degrees(sim_link.wrap_to_pi(sim_link.read_yaw(env, chassis) - yaw0))
     _logger.info(
-        f"[验证] 幕 1：实测转角 {turned:.1f}° vs 目标 {SPIN_TARGET_DEG:.0f}°（±5）"
+        f"[验证] 幕 1：实测转角 {turned:.1f}° vs 目标 {SPIN_TARGET_DEG:.0f}°（开环定时，实测通常少几度）"
         f"；理论转速 2·{WZ_SPIN * car.HALF_TRACK / car.WHEEL_R:.1f}·{car.WHEEL_R}/{car.HALF_TRACK * 2}"
         f" = {WZ_SPIN} rad/s"
     )
@@ -127,7 +128,7 @@ def arc_open_loop(
     yaw0 = sim_link.read_yaw(env, chassis)
     _logger.info(
         f"[幕 2] 圆弧转弯（开环）：vx={VX_ARC} m/s、ωz={WZ_ARC} rad/s → "
-        f"半径 R = vx/ωz = {VX_ARC / WZ_ARC:.1f} m（视口应看到一个整圆的三分之二）"
+        f"半径 R = vx/ωz = {VX_ARC / WZ_ARC:.1f} m（视口能看到半个多圆）"
     )
     wall_start = time.perf_counter()
     frames = int(round(ARC_S / env.dt))
@@ -169,10 +170,13 @@ def heading_p_control(
     )
     band = np.deg2rad(SETTLE_DEG)
     hold_frames = int(round(SETTLE_HOLD_S / env.dt))
+    # 初始误差在出发前读：它是幕 1、幕 2 累计下来的，不是 180°
+    err0 = abs(float(sim_link.wrap_to_pi(target - sim_link.read_yaw(env, chassis))))
     in_band = 0
     wall_start = time.perf_counter()
     frame = 0
-    while in_band < hold_frames:
+    timeout_frames = int(round(HEADING_TIMEOUT_S / env.dt))
+    while in_band < hold_frames and frame < timeout_frames:
         yaw = sim_link.read_yaw(env, chassis)
         err = sim_link.wrap_to_pi(target - yaw)
         wz = float(np.clip(K_HEADING * err, -WZ_MAX, WZ_MAX))
@@ -187,10 +191,23 @@ def heading_p_control(
     env.render()
     elapsed = frame * env.dt
     final_err = np.degrees(sim_link.wrap_to_pi(target - sim_link.read_yaw(env, chassis)))
+    if in_band < hold_frames:
+        _logger.error(
+            f"[超时] 幕 3：{HEADING_TIMEOUT_S:.0f} s 未判稳（末段误差 {final_err:+.2f}°）"
+            f"——增益太小或小车被卡？配方区可调 K_HEADING / HEADING_TIMEOUT_S"
+        )
+        return float(final_err)
+    # 用时估算按幕 3 真实的初始误差算：
+    # 满速段 + 指数尾巴（从限幅交界处、或从更小的初始误差处，衰减到误差带）+ 误差带内保持
+    sat_err = WZ_MAX / K_HEADING  # 限幅交界处的误差：初始误差比它大时 ωz 才会顶格
+    full_speed_s = max(0.0, err0 - sat_err) / WZ_MAX
+    peak_err = min(err0, sat_err)  # 指数衰减的起点误差（初始误差已在带内时估算为 0）
+    tail_s = max(0.0, float(np.log(peak_err / band))) / K_HEADING if peak_err > band else 0.0
     _logger.info(
         f"[验证] 幕 3：收敛用时 {elapsed:.1f} s，末段误差 {final_err:+.2f}°"
-        f"（理论：满速段 (180°−K⁻¹·ω_max)/ω_max ≈ {(np.pi - WZ_MAX / K_HEADING) / WZ_MAX:.1f} s"
-        f" + 指数尾巴 τ=1/k={1 / K_HEADING:.1f} s ×3）"
+        f"（估算：初始误差 {np.degrees(err0):.0f}° → 满速段 {full_speed_s:.1f} s"
+        f" + 指数尾巴 {tail_s:.1f} s + 误差带内保持 {SETTLE_HOLD_S:.1f} s"
+        f" ≈ {full_speed_s + tail_s + SETTLE_HOLD_S:.1f} s）"
     )
     return float(final_err)
 

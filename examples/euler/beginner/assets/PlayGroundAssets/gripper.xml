@@ -4,6 +4,13 @@
   本文件是教学资产包的源资产，经资产包导入后由课程经
   _common/assets.py 的 GRIPPER 常量引用。
 
+  造型（sand3d 网格化）：外形由 MJCF 方盒升级为 sand3d 圆角网格
+  （立柱加底部法兰、门型架一体、平台板倒角、圆角指垫；源程序
+  gripper/build_gripper.py，重新生成的命令写在脚本开头）。网格
+  只负责显示；碰撞、质量、伺服、36 课教学数字全部不变：碰撞体
+  改为隐形（group=3）方盒，尺寸质量照旧，三幕验证数字（开口、
+  停在物面、夹持力）不受影响。
+
   结构（俯视约定：+x 为「桌后」，+y 为左；夹爪开口沿 y）：
     base（静态台座，无关节 → spawn 后焊接不动）
       ├─ 立柱（0.12×0.12×0.5 m，从地面到 0.5 m）
@@ -72,33 +79,57 @@
       本教具的夹紧段即 36 课内核，届时复用。
   -->
 
-  <compiler angle="radian"/>
+  <compiler angle="radian" meshdir="gripper"/>
   <option integrator="implicitfast"/>
+
+  <asset>
+    <!-- 灰台座 + 橙手指（沿用既有语义色：手指是 36 课三幕的主角）；
+         台座灰 0.45/0.45/0.50、平台浅灰 0.62/0.62/0.66、指垫橙黄 -->
+    <material name="grip_gray" rgba="0.45 0.45 0.50 1"/>
+    <material name="grip_gray_light" rgba="0.62 0.62 0.66 1"/>
+    <material name="grip_orange" rgba="0.85 0.55 0.15 1"/>
+    <!-- sand3d 网格（gripper/build_gripper.py 生成，Z-up、米）：
+         base/frame 原点 = 立柱底面，plate 同；finger_pad 原点 = 指垫中心 -->
+    <mesh name="gripper_base" file="gripper_base.obj"/>
+    <mesh name="gripper_frame" file="gripper_frame.obj"/>
+    <mesh name="gripper_plate" file="gripper_plate.obj"/>
+    <mesh name="finger_pad" file="finger_pad.obj"/>
+  </asset>
 
   <worldbody>
     <body name="base">
-      <!-- 立柱：灰色，0.12×0.12×0.5 m（半边长 0.06/0.06/0.25） -->
-      <geom name="column" type="box" size="0.06 0.06 0.25" pos="0 0 0.25" rgba="0.45 0.45 0.50 1"/>
-      <!-- 平台板：浅灰，顶面 z=0.516（半厚 0.008），待夹物坐在上面；
-           半宽 0.27 盖住两侧立柱的落位 -->
-      <geom name="plate" type="box" size="0.14 0.27 0.008" pos="0 0 0.508" rgba="0.62 0.62 0.66 1"/>
+      <!-- 视觉：sand3d 圆角网格——立柱加底部法兰（增稳视觉）、门型架一体、
+           平台板倒角（均 mass=0 纯显示）。碰撞、质量、伺服、36 课教学
+           数字全部不变 -->
+      <geom name="base_visual" type="mesh" mesh="gripper_base" material="grip_gray" mass="0" contype="0" conaffinity="0" group="1"/>
+      <geom name="frame_visual" type="mesh" mesh="gripper_frame" material="grip_gray" mass="0" contype="0" conaffinity="0" group="1"/>
+      <geom name="plate_visual" type="mesh" mesh="gripper_plate" material="grip_gray_light" mass="0" contype="0" conaffinity="0" group="1"/>
+
+      <!-- 碰撞体（隐形 group=3，尺寸同旧版方盒）：立柱、平台、侧柱、顶梁 -->
+      <geom name="column" type="box" size="0.06 0.06 0.25" pos="0 0 0.25" group="3" rgba="0.45 0.45 0.50 1"/>
+      <!-- 平台板：顶面 z=0.516（半厚 0.008），待夹物坐在上面 -->
+      <geom name="plate" type="box" size="0.14 0.27 0.008" pos="0 0 0.508" group="3" rgba="0.62 0.62 0.66 1"/>
       <!-- 门型架：两侧立柱立在物体活动区外（y ±0.25，内侧距手指外沿 20 mm） -->
-      <geom name="post_left" type="box" size="0.03 0.025 0.175" pos="0 0.25 0.675" rgba="0.45 0.45 0.50 1"/>
-      <geom name="post_right" type="box" size="0.03 0.025 0.175" pos="0 -0.25 0.675" rgba="0.45 0.45 0.50 1"/>
+      <geom name="post_left" type="box" size="0.03 0.025 0.175" pos="0 0.25 0.675" group="3" rgba="0.45 0.45 0.50 1"/>
+      <geom name="post_right" type="box" size="0.03 0.025 0.175" pos="0 -0.25 0.675" group="3" rgba="0.45 0.45 0.50 1"/>
       <!-- 顶梁：沿 y 跨在两柱顶，高出最高待夹物 12 mm（z 0.83 > 0.818） -->
-      <geom name="rail" type="box" size="0.02 0.25 0.02" pos="0 0 0.85" rgba="0.45 0.45 0.50 1"/>
+      <geom name="rail" type="box" size="0.02 0.25 0.02" pos="0 0 0.85" group="3" rgba="0.45 0.45 0.50 1"/>
 
       <!-- 左指：开口位 y=−0.19，滑轴向 +y（合拢方向），行程 [0, 0.175]。
-           指垫覆盖 z 0.53–0.806：压力中心落在待夹物物心附近（防顶翻，见头部注释） -->
+           碰撞体=隐形 box（质量 0.3 kg 同旧版，指垫覆盖 z 0.53–0.806：
+           压力中心落在待夹物物心附近，防顶翻，见头部注释）；
+           视觉=sand3d 圆角指垫网格 -->
       <body name="finger_left" pos="0 -0.19 0.668">
         <joint name="finger_left_joint" type="slide" axis="0 1 0" range="0 0.175"/>
-        <geom name="finger_left_pad" type="box" size="0.02 0.015 0.138" mass="0.3" rgba="0.85 0.55 0.15 1"/>
+        <geom name="finger_left_collision" type="box" size="0.02 0.015 0.138" mass="0.3" group="3" rgba="0.85 0.55 0.15 1"/>
+        <geom name="finger_left_visual" type="mesh" mesh="finger_pad" material="grip_orange" mass="0" contype="0" conaffinity="0" group="1"/>
       </body>
 
       <!-- 右指：开口位 y=+0.19，滑轴向 −y（合拢方向），行程 [0, 0.175] -->
       <body name="finger_right" pos="0 0.19 0.668">
         <joint name="finger_right_joint" type="slide" axis="0 -1 0" range="0 0.175"/>
-        <geom name="finger_right_pad" type="box" size="0.02 0.015 0.138" mass="0.3" rgba="0.85 0.55 0.15 1"/>
+        <geom name="finger_right_collision" type="box" size="0.02 0.015 0.138" mass="0.3" group="3" rgba="0.85 0.55 0.15 1"/>
+        <geom name="finger_right_visual" type="mesh" mesh="finger_pad" material="grip_orange" mass="0" contype="0" conaffinity="0" group="1"/>
       </body>
     </body>
   </worldbody>

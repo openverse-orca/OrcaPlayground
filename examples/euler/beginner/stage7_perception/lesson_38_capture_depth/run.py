@@ -1,7 +1,7 @@
 """第 38 课：看物体有多远 — 深度图。
 
 层 3（用户主导）：场景无关设计——连上 OrcaLab 当前场景，在已登记的
-相机里选一台；没有相机就加 --default-scene 兜底（地面 + H1 + 一个放在
+相机里选一台；没有相机就加 --default-scene 兜底（地面 + 相机支架 + 一个放在
 蓝色方块上的黄色小方块）。
 
 本课新知识：**深度图**。
@@ -35,7 +35,7 @@ from orca_gym.environment.euler.orca_gym_euler_env import OrcaGymEulerEnv
 from orca_gym.log.orca_log import get_orca_logger
 
 from examples.euler.beginner._common import sim_link
-from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, H1_CAMERA
+from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, CAMERA_STAND
 from examples.euler.beginner._common.camera_link import (
     CameraLink,
     camera_pose,
@@ -57,19 +57,19 @@ from examples.euler.beginner._common.scene_recipe import (
 
 _logger = get_orca_logger()
 
-_ROBOT = "h1_camera"
+_STAND = "camera_stand"
 _TARGET_KEYWORD = "cube_small"  # 要量的目标：黄色小方块
 _PEDESTAL_KEYWORD = "box_blue"  # 目标脚下的蓝色方块（让目标离开地面，在深度图里更清楚）
 _MOVE_KEYWORDS = (_TARGET_KEYWORD, _PEDESTAL_KEYWORD)  # 挪动目标时，连同脚下的方块一起挪
 
 # ======================= 配方区（改这里） =======================
-CAMERA = "camera_head"  # 用哪个相机的深度图：H1 自带的 camera_head
-TARGET_START_X = 1.2  # 目标（和脚下的方块）离机器人多远（米）
+CAMERA = "camera_head"  # 用哪个相机的深度图：相机支架上的 camera_head
+TARGET_START_X = 1.2  # 目标（和脚下的方块）离相机多远（米）
 PEDESTAL_Z = 0.005  # 蓝色方块的生成高度（米）：生成点在方块底面，贴着地面放
 TARGET_START_Z = 0.31  # 目标的生成高度（米）：底面正好落在蓝色方块的顶面上，放下就稳
 TARGET_HALF_M = 0.05  # 目标的半个边长（cube_small 边长 0.1 m）
 TARGET_SHIFT_X = 1.0  # 挪动目标时沿 x 轴移动的距离（米，正值是挪远）
-# H1 不加控制会倒下（约 0.3 秒后躯干明显倾斜），两次拍照都安排在开场 0.3 秒内
+# 拍照时刻：第 12 拍和第 24 拍（支架不会动，这两拍只是让方块落稳之后再量）
 FIRST_FRAME = 12  # 第几拍拍第一张
 MOVE_FRAME = 16  # 第几拍挪动目标
 SECOND_FRAME = 24  # 第几拍拍第二张
@@ -84,10 +84,10 @@ YELLOW_MARGIN = 20  # 像素算作「目标」的门槛：红、绿至少比蓝�
 
 
 def build_default_recipe() -> list[ActorSpec]:
-    """默认配方兜底：地面 + H1（带相机）+ 蓝色方块 + 放在它上面的黄色小方块。"""
+    """默认配方兜底：地面 + 相机支架（带相机）+ 蓝色方块 + 放在它上面的黄色小方块。"""
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
-        ActorSpec(name=_ROBOT, asset_path=H1_CAMERA, position=(0.0, 0.0, 0.0)),
+        ActorSpec(name=_STAND, asset_path=CAMERA_STAND, position=(0.0, 0.0, 0.0)),
         ActorSpec(name=_PEDESTAL_KEYWORD, asset_path=BOX_BLUE, position=(TARGET_START_X, 0.0, PEDESTAL_Z)),
         ActorSpec(name=_TARGET_KEYWORD, asset_path=CUBE_SMALL, position=(TARGET_START_X, 0.0, TARGET_START_Z)),
     ]
@@ -172,7 +172,7 @@ def run_lesson(env: OrcaGymEulerEnv, camera_name: str, target_body: str, output_
                 if images["color"] is None or images["depth"] is None:
                     _logger.error(f"[拍照] 第 {frame} 拍没有取到图像")
                     return 1
-                # 位置要在拍照的这一拍记录：之后目标还会被挪动，机器人也会倒下
+                # 位置要在拍照的这一拍记录：之后目标还会被挪动
                 images["camera_pose"] = camera_pose(env, camera_name)
                 images["target_pos"] = np.asarray(env.data.body_xpos(target_body)).copy()
                 shots[shot_frames[frame]] = images
@@ -248,7 +248,7 @@ def main() -> int:
     parser.add_argument(
         "--default-scene",
         action="store_true",
-        help="用脚本默认配方摆场景（兜底，地面 + H1 + 蓝色方块上的黄色小方块）；不指定则使用你自己的场景",
+        help="用脚本默认配方摆场景（兜底，地面 + 相机支架 + 蓝色方块上的黄色小方块）；不指定则使用你自己的场景",
     )
     parser.add_argument("--output", default="outputs/lesson_38", help="图像的保存目录")
     args = parser.parse_args()
@@ -262,7 +262,7 @@ def main() -> int:
     _logger.info("=" * 60)
 
     if args.default_scene:
-        _logger.info("[兜底] 使用默认配方重建教学场景（地面 + H1 + 蓝色方块上的黄色小方块）")
+        _logger.info("[兜底] 使用默认配方重建教学场景（地面 + 相机支架 + 蓝色方块上的黄色小方块）")
         clear_scene(args.addr)
         spawn_recipe(args.addr, build_default_recipe())  # 不关闭：教学场景保持存活到仿真结束
 
@@ -271,7 +271,7 @@ def main() -> int:
     target_body = find_body(env, _TARGET_KEYWORD)
     if camera_name is None or target_body is None:
         _logger.error(
-            "本课需要一台带相机的机器人（H1：h1_usda，要带 camera_head 相机的新版模型）和一个 cube_small 小方块。"
+            "本课需要相机支架（camera_stand，自带 camera_head 相机）和一个 cube_small 小方块。"
             "把它们拖入场景，或加 --default-scene 运行默认配方。"
         )
         env.close()
@@ -279,7 +279,7 @@ def main() -> int:
     try:
         camera_pose(env, camera_name)  # 课程的对照值要用的相机位置和视线方向
     except LookupError as exc:
-        _logger.error(f"{exc}本课需要带 camera_head 相机的新版 H1 模型（h1_usda）。")
+        _logger.error(f"{exc}本课需要带 camera_head 相机的相机支架（camera_stand）。")
         env.close()
         return 1
     try:

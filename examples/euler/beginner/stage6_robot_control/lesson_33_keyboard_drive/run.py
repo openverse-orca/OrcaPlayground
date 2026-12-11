@@ -263,14 +263,14 @@ def run_demo(env: OrcaGymEulerEnv, chassis: str, i_left: int, i_right: int) -> i
     turn_scenes: list[tuple[str, str, dict[int, set[str]], int, float]] = [
         (
             "车体左转圆弧",
-            "空格 → 每秒按一次 W × 5（vx=0.5）→ 每 0.5 秒按一次 A × 3（ωz=+0.3），共 3.5 s",
+            "空格 → 每 0.25 秒按一次 W × 5（vx=0.5）→ 每 0.25 秒按一次 A × 3（ωz=+0.3），共 3.5 s",
             schedule(("Space", 1, 1), ("W", 5, 25), ("A", 3, 25)),
             350,
             0.3,
         ),
         (
             "车体右转圆弧",
-            "空格 → W × 5 → 每 0.5 秒按一次 D × 3（ωz=−0.3），共 3.5 s",
+            "空格 → W × 5 → 每 0.25 秒按一次 D × 3（ωz=−0.3），共 3.5 s",
             schedule(("Space", 1, 1), ("W", 5, 25), ("D", 3, 25)),
             350,
             -0.3,

@@ -22,9 +22,9 @@
 
 验证点（默认场景，cube_small 0.1 m 宽）:
     1. 幕 1：实际行程 = 0.100 ± 0.002（无接触、无静差）
-    2. 幕 2：手指停在 c=0.125 ± 0.003（= 0.19−0.05−0.015），开口
-       = 0.100 m ± 3 mm（量出方块宽度）；未走完 0.025 → 夹持力
-       = kp×0.025 = 2.5 N/指
+    2. 幕 2：手指停在 c≈0.127（= 0.19−0.05−0.015，软接触再压进约 2 mm），
+       开口 ≈ 96 mm（方块宽 100 mm，±5）；未走完 ≈0.023 → 夹持力
+       = kp×0.023 ≈ 2.3 N/指（按几何差 0.025 算是 2.5）
     3. 幕 3：行程回到 0 ± 0.002，开口全开 0.35 m
 """
 
@@ -267,7 +267,9 @@ def main() -> int:
             env, ctrl, i_left, i_right, finger_l, finger_r, qadr_l, qadr_r, CLOSE_C, "幕 2 合拢"
         )
         stall = min(c_l, c_r) < CLOSE_C - 0.002
-        if not stall:
+        # 物面所在的行程：指令比它还小时，手指碰不到物体也能走到指令——不是故障
+        object_face = OPEN_Y - EXPECTED_WIDTH / 2 - FINGER_HALF_T
+        if not stall and CLOSE_C > object_face + 0.002:
             _logger.error(
                 "[结果] 双指合到底了——夹爪中间没有物体？拖入 cube_small"
                 "（或加 --default-scene），重跑本课看「接触停住」的两种命运。"
@@ -277,18 +279,25 @@ def main() -> int:
         unfinished = CLOSE_C - walked
         gap = gap_width(c_l, c_r)
         force = KP * unfinished
-        # 量宽容差 ±5 mm：软接触在 50 Hz 控制周期下有 1-2 mm 级渗透
-        #（本地 500 Hz 直载为 99.1，引擎 50 Hz 实测 96.3——都是物理性形变）
-        width_ok = abs(gap - EXPECTED_WIDTH) <= 0.005
-        _logger.info(
-            f"[验证] 幕 2：停在 {c_l:.4f}/{c_r:.4f}（未走完 {unfinished:.3f} m）"
-            f"；开口 {gap * 1000:.1f} mm vs 期望 {EXPECTED_WIDTH * 1000:.0f} ±5"
-            f"{'（夹爪量出了物体宽度）' if width_ok else '——量出的不是配方区物体？如实报告：夹爪只会量宽，不会认物'}"
-        )
-        _logger.info(
-            f"[验证] 幕 2：夹持力 = kp × 未走完行程 = {KP:.0f} × {unfinished:.3f}"
-            f" = {force:.1f} N/指——持续压着，松手前不会消失"
-        )
+        if not stall:
+            _logger.info(
+                f"[结果] 指令 c={CLOSE_C:.2f} 没有越过物面（按待夹物宽度，物面在 c≈{object_face:.3f}）："
+                f"手指走到指令就停住，未走完 {max(unfinished, 0.0):.3f} m，没有夹持力。"
+                "要夹住物体，把 CLOSE_C 改到比物面大（默认配方是 0.15）"
+            )
+        else:
+            # 量宽容差 ±5 mm：软接触在 50 Hz 控制周期下有 1-2 mm 级渗透
+            #（本地 500 Hz 直载为 99.1，引擎 50 Hz 实测 96.3——都是物理性形变）
+            width_ok = abs(gap - EXPECTED_WIDTH) <= 0.005
+            _logger.info(
+                f"[验证] 幕 2：停在 {c_l:.4f}/{c_r:.4f}（未走完 {unfinished:.3f} m）"
+                f"；开口 {gap * 1000:.1f} mm vs 期望 {EXPECTED_WIDTH * 1000:.0f} ±5"
+                f"{'（夹爪量出了物体宽度）' if width_ok else '——量出的不是配方区物体？如实报告：夹爪只会量宽，不会认物'}"
+            )
+            _logger.info(
+                f"[验证] 幕 2：夹持力 = kp × 未走完行程 = {KP:.0f} × {unfinished:.3f}"
+                f" = {force:.1f} N/指——持续压着，松手前不会消失"
+            )
 
         # 幕 3 松开：回到开口位
         c_l, c_r = run_phase(

@@ -1,7 +1,7 @@
 """第 37 课：拍第一张照片 — 机器人「看到的世界」。
 
 层 3（用户主导）：场景无关设计——连上 OrcaLab 当前场景，在已登记的
-相机里选一台；没有相机就加 --default-scene 兜底（地面 + H1 + 黄色小方块）。
+相机里选一台；没有相机就加 --default-scene 兜底（地面 + 相机支架 + 黄色小方块）。
 
 本课新知识：**相机与图像**。
     图像是一张网格，每个格子（像素）记着三个 0–255 的数：红、绿、蓝。
@@ -14,8 +14,8 @@
     幕 3 照片拍的是现场——把黄色小方块挪走再拍一张，「最黄的像素」
         跟着换了位置
 
-载体是 H1 人形机器人：相机装在躯干正前方，朝前下方俯视 30°。
-它不加控制会倒下，所以拍照安排在开场 0.3 秒内。
+载体是相机支架（camera_stand）：一台相机装在静态的三脚架上，离地 1.74 m，
+朝前下方俯视 30°。支架不会动，所以拍照的时刻可以随意安排。
 
 用法:
     python -m examples.euler.beginner.stage7_perception.lesson_37_capture_rgb.run --default-scene
@@ -38,7 +38,7 @@ from orca_gym.environment.euler.orca_gym_euler_env import OrcaGymEulerEnv
 from orca_gym.log.orca_log import get_orca_logger
 
 from examples.euler.beginner._common import sim_link
-from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, H1_CAMERA
+from examples.euler.beginner._common.assets import BOX_BLUE, CUBE_SMALL, FLOOR, CAMERA_STAND
 from examples.euler.beginner._common.camera_link import CameraLink, find_camera, save_rgb, yellow_score
 from examples.euler.beginner._common.discovery import find_body
 from examples.euler.beginner._common.scene_recipe import (
@@ -52,11 +52,11 @@ from examples.euler.beginner._common.scene_recipe import (
 
 _logger = get_orca_logger()
 
-_ROBOT = "h1_camera"
+_STAND = "camera_stand"
 _TARGET_KEYWORD = "cube_small"  # 黄色小方块的 body 名关键词
 
 # ======================= 配方区（改这里） =======================
-CAMERA = "camera_head"  # 用哪个相机拍照：H1 自带的 camera_head
+CAMERA = "camera_head"  # 用哪个相机拍照：相机支架上的 camera_head
 FIRST_PHOTO_FRAME = 8  # 第几拍拍第一张
 MOVE_FRAME = 16  # 第几拍挪动小方块
 SECOND_PHOTO_FRAME = 24  # 第几拍拍第二张
@@ -70,10 +70,10 @@ MIN_SHIFT_PX = 20  # 挪动小方块后，最黄像素的位置至少移动这�
 
 
 def build_default_recipe() -> list[ActorSpec]:
-    """默认配方兜底：地面 + H1（带相机）+ 蓝色方块 + 黄色小方块。"""
+    """默认配方兜底：地面 + 相机支架（带相机）+ 蓝色方块 + 黄色小方块。"""
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
-        ActorSpec(name=_ROBOT, asset_path=H1_CAMERA, position=(0.0, 0.0, 0.0)),
+        ActorSpec(name=_STAND, asset_path=CAMERA_STAND, position=(0.0, 0.0, 0.0)),
         # 正前方，避开小方块的移动路线；生成点在方块底面，贴着地面放
         ActorSpec(name="box_blue", asset_path=BOX_BLUE, position=(1.2, 0.0, 0.005)),
         ActorSpec(name=_TARGET_KEYWORD, asset_path=CUBE_SMALL, position=TARGET_START),
@@ -186,7 +186,7 @@ def main() -> int:
     parser.add_argument(
         "--default-scene",
         action="store_true",
-        help="用脚本默认配方摆场景（兜底，地面 + H1 + 黄色小方块）；不指定则使用你自己的场景",
+        help="用脚本默认配方摆场景（兜底，地面 + 相机支架 + 黄色小方块）；不指定则使用你自己的场景",
     )
     parser.add_argument("--output", default="outputs/lesson_37", help="照片的保存目录")
     args = parser.parse_args()
@@ -200,7 +200,7 @@ def main() -> int:
     _logger.info("=" * 60)
 
     if args.default_scene:
-        _logger.info("[兜底] 使用默认配方重建教学场景（地面 + H1 + 黄色小方块）")
+        _logger.info("[兜底] 使用默认配方重建教学场景（地面 + 相机支架 + 黄色小方块）")
         clear_scene(args.addr)
         spawn_recipe(args.addr, build_default_recipe())  # 不关闭：教学场景保持存活到仿真结束
 
@@ -209,7 +209,7 @@ def main() -> int:
     target_body = find_body(env, _TARGET_KEYWORD)
     if camera_name is None or target_body is None:
         _logger.error(
-            "本课需要一台带相机的机器人（H1：h1_usda，要带 camera_head 相机的新版模型）和一个 cube_small 小方块。"
+            "本课需要相机支架（camera_stand，自带 camera_head 相机）和一个 cube_small 小方块。"
             "把它们拖入场景，或加 --default-scene 运行默认配方。"
         )
         env.close()

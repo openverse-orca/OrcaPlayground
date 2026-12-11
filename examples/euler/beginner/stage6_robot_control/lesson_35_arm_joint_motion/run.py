@@ -82,6 +82,7 @@ START_POSE: str = "tall"  # 开场姿态（阶跃/插值两幕的共同起点）
 # 会把机器狗掀翻（实测倾斜 180°），这一组力矩照样顶满、有过冲，但站得稳
 STEP_TARGET: str = "low"
 MOVE_DURATION: float = 1.5  # 幕 2/3 每段过渡时长（秒）
+INTERP_SETTLE_S: float = 0.5  # 插值到位后再观察多久（秒，不计入过渡时长）
 STEP_SETTLE_S: float = 2.5  # 幕 1 阶跃后观察多久（秒）
 # PD 增益（每类关节一组）：kp 越大跟得越紧，但太大会抖。
 # 髋部外展关节要扛住挂在机身外侧约 0.1 m 的整条腿：kp=20 时静差约 11°，
@@ -238,10 +239,13 @@ def run_segment(
 ) -> SegmentReport:
     """用 PD 跟踪一个目标姿态，持续 duration 秒，返回这段的跟踪表现。
 
-    interpolate=True 时目标角从当前实际角平滑过渡到 q_goal；False 时
-    （阶跃指令）第一拍就把 q_goal 作为目标发出。
+    interpolate=True 时目标角用 duration 秒从当前实际角平滑过渡到 q_goal，
+    到位后再观察 INTERP_SETTLE_S 秒；False 时（阶跃指令）第一拍就把
+    q_goal 作为目标发出。
     """
-    n_ticks = int(round(duration / env.dt))
+    move_ticks = int(round(duration / env.dt))
+    # 过渡时长严格等于 duration：到位后的观察时间不能摊进插值进度里
+    n_ticks = move_ticks + (int(round(INTERP_SETTLE_S / env.dt)) if interpolate else 0)
     q_start = read_angles(env, specs)  # 轨迹起点取机器人现在实际在哪
     travel = q_goal - q_start
     direction = np.sign(travel)
@@ -254,7 +258,7 @@ def run_segment(
     max_tilt = 0.0
     wall_start = time.perf_counter()
     for tick in range(n_ticks):
-        progress = smoothstep((tick + 1) / n_ticks) if interpolate else 1.0
+        progress = smoothstep(min(1.0, (tick + 1) / move_ticks)) if interpolate else 1.0
         q_target = q_start + progress * travel
         tau = pd_torques(env, specs, q_target)
         if np.any(np.abs(tau) >= SATURATED_FRAC * limits):
@@ -323,7 +327,7 @@ def run_lesson(env: OrcaGymEulerEnv, base_body: str) -> int:
     # 幕 2 轨迹插值：回到同一起点，同样的终点，改用平滑过渡
     place_at_pose(env, specs, base_body, START_POSE)
     _logger.info(f"[幕 2 插值] 回到起点；目标角用 {MOVE_DURATION:.1f} s 平滑过渡到同一姿态")
-    interp = run_segment(env, specs, base_body, q_goal, MOVE_DURATION + 0.5, interpolate=True)
+    interp = run_segment(env, specs, base_body, q_goal, MOVE_DURATION, interpolate=True)
     log_report("幕 2 插值", interp)
     check(
         "幕 2",
@@ -342,7 +346,7 @@ def run_lesson(env: OrcaGymEulerEnv, base_body: str) -> int:
     worst_tilt = 0.0
     seq_ok = True
     for name in POSE_SEQUENCE:
-        report = run_segment(env, specs, base_body, pose_target(specs, name), MOVE_DURATION + 0.5, interpolate=True)
+        report = run_segment(env, specs, base_body, pose_target(specs, name), MOVE_DURATION, interpolate=True)
         height = float(sim_link.read_height(env, base_body))
         height_log.append((name, height - z_ref))
         worst_tilt = max(worst_tilt, report.max_tilt_deg)

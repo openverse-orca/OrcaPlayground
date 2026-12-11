@@ -228,3 +228,6 @@ log/*
 
 # 新手课程的运行产物（照片、录像）
 outputs/
+
+# 资产打包中间产物（上传资产库用，体积大不入库）
+examples/euler/beginner/assets/*.zip
