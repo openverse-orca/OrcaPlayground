@@ -115,7 +115,7 @@ def run_moon_challenge(env: OrcaGymEulerEnv, block_name: str) -> None:
 
     触地判定用 LandingDetector（高度单拍骤停：上一拍还在快速下落、
     这一拍几乎停住即触地）——不假定静置高度也不依赖速度接口，
-    任意尺寸物体通用（场景无关设计 FR-A08）。
+    任意尺寸物体通用（场景无关设计）。
     """
     _logger.info("=" * 60)
     _logger.info("[毕业挑战] 低重力落点：月球 g=1.62 m/s²")

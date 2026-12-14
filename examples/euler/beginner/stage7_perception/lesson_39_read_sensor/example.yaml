@@ -1,0 +1,22 @@
+id: 39
+title: 读传感器
+stage: 7
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_25_inspect_joint]
+entry: python -m examples.euler.beginner.stage7_perception.lesson_39_read_sensor.run
+asset_packages: [robot_allcollisions_colour]
+expected_result: 鸭子松手倒下的过程中读三种传感器——开场直立，投影重力 (0, 0, −1)；倒下过程中陀螺仪峰值约 4.9–6.9 rad/s；静止后陀螺仪回到 0（<0.1），投影重力约为 (0.99, 0, −0.16)，与正下方夹角 81° = 机身实测倾斜角；静止时加速度计读数 ≈ −9.8 × 投影重力（逐分量差 <1.5 m/s²）。最后拼出观测向量的前 34 维：陀螺仪 3 + 投影重力 3 + 关节偏差 14 + 关节速度 14，最大关节偏差约 7.5°
+challenge: 侧躺预测——SPAWN_ROLL_DEG 由 0 改成 90（鸭子侧躺着放下），先预测：开场投影重力是多少（(0, −1, 0)）、静止后加速度计与投影重力是否仍互相印证（是，加速度计约 (3.6, 9.1, 0) ≈ −9.8 × 投影重力）、之后读数会不会变（会——鸭子翻滚到更稳的姿势，静止后投影重力约 (−0.36, −0.93, 0)），写下预测运行对照
+challenge_type: predict
+rebuild_scene: false
+tunable_params:
+  - name: SPAWN_ROLL_DEG
+    default: 0.0
+    unit: 度（鸭子落地时的侧倾角，绕机身 x 轴）
+  - name: OBSERVE_S
+    default: 2.5
+    unit: 秒（观察时长）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关（自动摆地面 + 鸭子）

@@ -27,6 +27,9 @@ from typing import Any
 import yaml
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+# 脚本方式运行时 sys.path[0] 是 tools/，仓库根需自举（-m 方式则天然含 cwd）
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 _LESSON_GLOB = "stage*/lesson_*"
 
 _REQUIRED_FIELDS = ("id", "title", "entry")

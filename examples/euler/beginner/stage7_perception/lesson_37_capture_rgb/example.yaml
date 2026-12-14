@@ -1,0 +1,25 @@
+id: 37
+title: 拍第一张照片
+stage: 7
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_15_read_state]
+entry: python -m examples.euler.beginner.stage7_perception.lesson_37_capture_rgb.run
+asset_packages: [OrcaPlaygroundAssets]
+expected_result: 用相机支架 camera_stand 自带的 camera_head（离地 1.74 m、俯视 30°）拍照并存成 PNG——数组形状 (480, 640, 3) uint8，共 307,200 个像素；画面里有约 7800 种颜色，最黄的像素（黄色小方块）位于约 (368, 326)，RGB 是 (241, 214, 141)，红、绿比蓝高出约 70；把小方块沿 y 轴挪动 0.8 m 后再拍，最黄的像素移到约 (270, 326)，移动约 98 像素
+challenge: 挪远预测——TARGET_START 由 (1.6, -0.4, 0.01) 改成 (3.2, -0.4, 0.01)（小方块从 1.6 m 远挪到 3.2 m 远），先预测：最黄的像素在画面里移到哪里（往上移到约 (344, 236)，向画面中央靠拢——相机朝前下方看，离得越远的东西在画面里越靠近地平线）、它「有多黄」的数值怎样变化（变化不大，仍在 70 左右）
+challenge_type: predict
+rebuild_scene: false
+tunable_params:
+  - name: TARGET_START
+    default: (1.6, -0.4, 0.01)
+    unit: 米（黄色小方块的初始位置 x, y, z；生成点在它的底面）
+  - name: TARGET_SHIFT_Y
+    default: 0.8
+    unit: 米（黄色小方块沿 y 轴挪动的距离）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关（自动摆地面 + 相机支架 + 蓝色方块 + 黄色小方块）
+  - name: --output
+    default: outputs/lesson_37
+    unit: 目录（照片保存位置）

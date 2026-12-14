@@ -1,0 +1,25 @@
+id: 40
+title: 测目标距离
+stage: 7
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_34_follow_waypoints, lesson_38_capture_depth]
+entry: python -m examples.euler.beginner.stage7_perception.lesson_40_measure_target_distance.run
+asset_packages: [OrcaPlaygroundAssets]
+expected_result: 按位置算出距离（仿真真值）——幕 1：机器人 (0.00, 0.00)、目标 A (1.20, 1.60)，距离 2.00 m，与手算 √(1.2² + 1.6²) 一致；幕 2：小车以 0.5 m/s 直行 2 s，实际走 0.90 m，到目标 A 的距离从 2.00 m 缩短到 1.63 m（只缩短 0.37 m，车不是正对着目标走）；幕 3：出发时到 A、B、C 的距离为 2.00 / 2.12 / 2.50 m（A 最近），走完后为 1.63 / 1.30 / 1.65 m（B 最近）
+challenge: 正前方预测——把 target_a 改到 (2.0, 0.0)（小车正前方），车仍直行 2 s，先预测：出发时距离是多少（2.00 m）、走完后距离缩短多少（从 2.00 m 到 1.10 m，缩短 0.90 m，与走过的 0.90 m 相等——正对着目标走，走过的路全部用来缩短距离），写下预测运行对照
+challenge_type: predict
+rebuild_scene: false
+tunable_params:
+  - name: TARGETS
+    default: target_a (1.2, 1.6) / target_b (2.0, 0.7) / target_c (2.4, -0.7)
+    unit: 米（三个目标方块的地图坐标）
+  - name: V_FAST
+    default: 0.5
+    unit: m/s（幕 2 直行速度）
+  - name: DRIVE_S
+    default: 2.0
+    unit: 秒（幕 2 直行时长）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关（自动摆地面 + 小车 + 3 个目标方块）

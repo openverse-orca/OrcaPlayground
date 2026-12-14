@@ -8,7 +8,7 @@
 
 设计依据（OrcaGym Euler 架构公共 API 契约）：
     - 步进走 do_simulation(ctrl, n_frames)，控制量必须整块传 buffer；
-    - 循环内必须 render() 才能推送状态到 O3DE 视口（FR-N07）；
+    - 循环内必须 render() 才能推送状态到 O3DE 视口；
     - 全部经公共方法访问，不触碰 _mjModel / _mjData（SLF001）。
 """
 
@@ -17,6 +17,7 @@ from __future__ import annotations
 import time
 
 import numpy as np
+import orca_gym.utils.rotations as rotations
 from orca_gym.environment.euler.orca_gym_euler_env import OrcaGymEulerEnv
 from orca_gym.log.orca_log import get_orca_logger
 
@@ -90,6 +91,15 @@ def read_xy(env: OrcaGymEulerEnv, body_name: str) -> np.ndarray:
     return np.asarray(env.data.body_xpos(body_name)).copy()[:2]
 
 
+def travelled(env: OrcaGymEulerEnv, body_name: str, origin_xy: np.ndarray) -> float:
+    """读物体相对起点的累计位移（米）——19/21 课接触判定共用的读数入口。
+
+    「被推着走」的判据用累计位移不用单拍位移：球被低速推行时单拍
+    位移与阈值难以区分，累计没有这个歧义（两课常量注释详述实测踩坑）。
+    """
+    return float(np.linalg.norm(read_xy(env, body_name) - np.asarray(origin_xy)))
+
+
 def body_geoms(env: OrcaGymEulerEnv, body_name: str) -> list[str]:
     """列出属于目标 body 的全部 geom 名（spawn 后 geom 名带 UUID 后缀）。
 
@@ -106,6 +116,38 @@ def body_geoms(env: OrcaGymEulerEnv, body_name: str) -> list[str]:
 def read_linear_velocity(env: OrcaGymEulerEnv, body_name: str) -> np.ndarray:
     """按名称读取 body 线速度 (3,)（cvel 布局：[角速度(3), 线速度(3)]）。"""
     return np.asarray(env.data.body_cvel(body_name)).copy()[3:6]
+
+
+def read_yaw(env: OrcaGymEulerEnv, body_name: str) -> float:
+    """按名称读取 body 的朝向角 yaw（世界系绕 z，弧度，俯视逆时针为正）。
+
+    第 32 课引入：移动分支（31–34/46）的航向读数入口——航向控制与
+    世界→机体坐标变换都从这一读数出发。四元数经公共 API body_xquat
+    读取（wxyz），再转欧拉取第三分量；地面上的小车 roll/pitch≈0，
+    该分量即朝向。
+    """
+    quat = np.asarray(env.data.body_xquat(body_name)).copy()
+    return float(rotations.quat2euler(quat)[2])
+
+
+def read_tilt(env: OrcaGymEulerEnv, body_name: str) -> float:
+    """按名称读取 body 的倾斜角（弧度）：机身竖轴与世界竖轴的夹。
+
+    第 35 课引入：多关节姿态切换时看机身是否保持水平——四足机器人
+    各腿关节对称变化时倾斜应接近 0。不用欧拉角：pitch 接近 90° 时
+    欧拉角有 180° 的表示歧义，这个夹角没有。xmat 第 3 列是机身竖轴
+    在世界的方向（行优先 (9,) reshape 后取列），其 z 分量 = cos(倾角)。
+    """
+    xmat = np.asarray(env.data.body_xmat(body_name)).reshape(3, 3).copy()
+    return float(np.arccos(np.clip(xmat[2, 2], -1.0, 1.0)))
+
+
+def wrap_to_pi(angle: float) -> float:
+    """把任意角卷回 [-π, π)（角度差的标准表达，32/34 课航向与朝向对准用）。
+
+    例：350° 与 -10° 是同一个方向——卷回后都是 -10°，误差才不会绕远路。
+    """
+    return (angle + np.pi) % (2 * np.pi) - np.pi
 
 
 def reset_env(env: OrcaGymEulerEnv) -> None:
@@ -152,7 +194,7 @@ def resolve_free_joint(
 ) -> tuple[str | None, int]:
     """解析目标 body 挂载的自由关节（free joint），返回 (关节名, qpos 起始地址)。
 
-    场景无关设计（FR-A08）：不假定 qpos 布局，经 model.get_joint_dict()
+    场景无关设计：不假定 qpos 布局，经 model.get_joint_dict()
     的 BodyID / Type(0=mjJNT_FREE) / QposIdxStart 公共字段解析。
     无自由关节返回 (None, -1)——调用方据此给出指引（不假定任意 Actor
     都有自由关节）。
@@ -174,6 +216,20 @@ def resolve_hinge_joint(
     return resolve_joint(env, body_name, joint_type=3)
 
 
+def resolve_slide_joint(
+    env: OrcaGymEulerEnv, body_name: str
+) -> tuple[str | None, int, int]:
+    """解析目标 body 挂载的滑动关节（slide），返回 (关节名, qpos 地址, dof 地址)。
+
+    第 36 课引入：夹爪手指等直线驱动件的行程读数入口——qpos 就是
+    「关节走掉的位移」（米），与 position 执行器的 ctrl 同单位同
+    零点（开口位），指令与读数可以直接相减算「未走完的行程」。
+    Type=2 对应 mjJNT_SLIDE（MuJoCo mjtJoint 枚举：free=0/ball=1/
+    slide=2/hinge=3——实测 OrcaLab spawn 往返对 slide 关节无损）。
+    """
+    return resolve_joint(env, body_name, joint_type=2)
+
+
 def resolve_joint(
     env: OrcaGymEulerEnv, body_name: str, *, joint_type: int
 ) -> tuple[str | None, int, int]:
@@ -192,42 +248,10 @@ def resolve_joint(
     for joint_name, info in env.model.get_joint_dict().items():
         if info["BodyID"] == body_id and info["Type"] == joint_type:
             qadr = int(info["QposIdxStart"])
-            if joint_type == 3:  # hinge：dof 地址 = 按 hinge 关节顺序累计
-                dofadr = _hinge_dof_address(env, joint_name)
-                return joint_name, qadr, dofadr
+            if joint_type == 3:  # hinge：dof 地址查 MuJoCo 官方地址表（公共 API）
+                return joint_name, qadr, env.jnt_dofadr(joint_name)
             return joint_name, qadr, -1
     return None, -1, -1
-
-
-def free_joint_dof_address(env: OrcaGymEulerEnv, target_joint: str) -> int:
-    """计算自由关节的 dof 地址（qvel 布局索引，前 3 槽为线速度）。
-
-    第 23 课引入：给自由关节物体写初速度（set_joint_qvel）用。
-    与铰链共用 qvel 布局规则：按关节出现顺序，freejoint 占 6 槽、
-    hinge/slide 占 1 槽；get_joint_dict 只给 QposIdxStart，dof 地址
-    需自行累计（见 mjtJoint 文档）。
-    """
-    return _dof_address(env, target_joint)
-
-
-def _hinge_dof_address(env: OrcaGymEulerEnv, target_joint: str) -> int:
-    """计算铰链关节的 dof 地址（qvel 布局索引）。
-
-    qvel 布局按关节出现顺序排布：freejoint 占 6 槽、hinge/slide 占 1 槽。
-    get_joint_dict 只给 QposIdxStart，dof 地址需按此规则自行累计——
-    依据 MuJoCo 的 qpos/qvel 地址分配约定（见 mjtJoint 文档）。
-    """
-    return _dof_address(env, target_joint)
-
-
-def _dof_address(env: OrcaGymEulerEnv, target_joint: str) -> int:
-    """按 qvel 布局规则累计目标关节的 dof 地址（free/hinge 共用）。"""
-    dof = 0
-    for name, info in env.model.get_joint_dict().items():
-        if name == target_joint:
-            return dof
-        dof += 6 if info["Type"] == 0 else 1
-    return -1
 
 
 def kick_body(env: OrcaGymEulerEnv, body_name: str, velocity: np.ndarray) -> None:
@@ -236,11 +260,13 @@ def kick_body(env: OrcaGymEulerEnv, body_name: str, velocity: np.ndarray) -> Non
     set_joint_qvel 只收全量数组：复制当前 qvel，按自由关节 dof 地址
     （前 3 槽线速度）覆写目标分量后整块写回。相比 apply_body_force
     "踢一脚"，写状态可控——对照实验的起点条件才能完全相同。
+    dof 地址查 MuJoCo 官方地址表（公共 API env.jnt_dofadr，18 课起
+    使用；原先 23 课引入的手工累计版已随之移除）。
     """
     joint_name, _ = resolve_free_joint(env, body_name)
     if joint_name is None:
         raise RuntimeError(f"{body_name} 没有自由关节，无法写初速度")
-    dof = free_joint_dof_address(env, joint_name)
+    dof = env.jnt_dofadr(joint_name)
     qvel = np.asarray(env.data.qvel).copy()
     qvel[dof : dof + 3] = np.asarray(velocity, dtype=float)
     env.set_joint_qvel(qvel)
@@ -253,7 +279,7 @@ class LandingDetector:
     不再快速下落（单拍位移 > -stop_per_tick，允许微小回弹），且
     累计下落超过 min_drop → 判定首次接触，当拍即触发。
     为什么不用高度阈值：不同尺寸物体静置高度不同（1m 方块 body 中心
-    落地后约 0.51m，小方块约 0.05m），硬编码阈值会误判（FR-A08）。
+    落地后约 0.51m，小方块约 0.05m），硬编码阈值会误判。
     为什么不用连续停滞：接触后有慢速沉降（实测 0.5s 才完全静止），
     等停滞会晚报约 0.5s；单拍骤停在接触当拍就触发。
     为什么不用 body_cvel：cvel 的逐拍同步时机实测不稳定，做不了当拍判定；

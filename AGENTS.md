@@ -20,7 +20,7 @@ python -m examples.euler.beginner.stage1_scene_basics.lesson_01_hello_world.run
 
 ## 规则 2：新 Example 开发使用 Euler 体系
 
-新开发的 example（位于 `examples/` 和 `envs/` 下）**必须使用 Euler 体系**，即基于 `OrcaGymEulerEnv` 而非 `OrcaGymLocalEnv`。
+新开发的 example（位于 `examples/` 下）**必须使用 Euler 体系**，即基于 `OrcaGymEulerEnv` 而非 `OrcaGymLocalEnv`。
 
 Euler 体系的架构约束参考 OrcaGym 仓库（克隆地址 https://github.com/openverse-orca/OrcaGym ），
 Euler 环境源码位于
@@ -121,7 +121,7 @@ bash -c "<conda-base>/envs/orca/bin/python -m examples.euler.beginner.stage1_sce
 
 提交代码前必须执行，零报警方可提交：
 
-    <conda-base>/envs/orca/bin/python -m ruff check --select SLF001 envs/ examples/
+    <conda-base>/envs/orca/bin/python -m ruff check --select SLF001 examples/
 
 ### 缺失功能时扩展公共方法
 

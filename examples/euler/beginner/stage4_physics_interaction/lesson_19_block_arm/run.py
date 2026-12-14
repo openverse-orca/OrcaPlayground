@@ -49,15 +49,10 @@ from examples.euler.beginner._common.scene_recipe import (
     setup_console_logging,
     spawn_recipe,
 )
+from examples.euler.beginner._common import arm
 from examples.euler.beginner._common import sim_link
 
 _logger = get_orca_logger()
-
-_ARM_KEYWORD = "arm_base"  # 积木臂底座 body（arm_1_arm_base / 自拖实例均含）
-_BALL_KEYWORD = "sphere"  # 球资产内部名（..._sphere）
-
-_TABLE_TOP = 0.75  # 桌面顶高（table_usda 约定）
-_ARM_CENTER_HEIGHT = 0.15  # 横梁中心高于底盘底面（block_arm 约定）
 
 # ======================= 配方区（改这里） =======================
 # 肩关节扫掠角速度（度/秒）。定量验证测的是梁上两点（刚体点，
@@ -79,9 +74,6 @@ BALL_ORBIT_R_INNER: float = 0.27  # 内侧球摆放轨道半径（m），方位 
 BALL_ORBIT_R_OUTER: float = 0.34  # 外侧球摆放轨道半径（m），方位 38°（先撞）
 _INNER_AZIMUTH_DEG = 110.0  # 内侧球方位角：避底盘对角（约束 1）
 _OUTER_AZIMUTH_DEG = 38.0  # 外侧球方位角
-# 前臂长度（m）：肘 body 沿局部 +y 伸出该长度即推球头中心（XML 约定，
-# 与 20 课 _FOREARM_LEN 同一物理量、同名）
-_FOREARM_LEN: float = 0.185
 # 梁上两点的测速窗口：跳过起步瞬态的秒数 + 开窗秒数
 _MEASURE_SKIP_S: float = 0.3
 _MEASURE_WINDOW_S: float = 0.5
@@ -113,14 +105,14 @@ def build_default_recipe() -> list[ActorSpec]:
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
         ActorSpec(name="table_1", asset_path=TABLE, position=(0.0, 0.0, 0.0)),
-        ActorSpec(name="arm_1", asset_path=BLOCK_ARM, position=(0.0, 0.0, _TABLE_TOP)),
+        ActorSpec(name="arm_1", asset_path=BLOCK_ARM, position=(0.0, 0.0, arm.TABLE_TOP)),
         ActorSpec(
             name="ball_inner", asset_path=BALL,
-            position=(inner[0], inner[1], _TABLE_TOP + _ARM_CENTER_HEIGHT),
+            position=(inner[0], inner[1], arm.TABLE_TOP + arm.ARM_CENTER_HEIGHT),
         ),
         ActorSpec(
             name="ball_outer", asset_path=BALL,
-            position=(outer[0], outer[1], _TABLE_TOP + _ARM_CENTER_HEIGHT),
+            position=(outer[0], outer[1], arm.TABLE_TOP + arm.ARM_CENTER_HEIGHT),
         ),
     ]
 
@@ -142,14 +134,13 @@ def _beam_polars(
 ) -> dict[str, tuple[float, float]]:
     """梁上两测速点的极坐标（方位角 rad、半径 m）——v=ωr 的定量载体。
 
-    肘盘中心 = elbow body 原点（梁根，r≈0.20m）；推球头中心 =
-    肘 body 沿局部 +y 伸出 _FOREARM_LEN 处（梁端，r≈0.385m）。
-    两点都在梁轴线上，肘钳 0° 时半径恒定——刚体上的点，v=ωr
-    精确成立，不受接触物理（弹跳/外滑）干扰。
+    肘盘中心 = elbow body 原点（梁根，r≈0.20m）；推球头中心由
+    arm.elbow_tip_pos 按肘的局部 +y 伸出（梁端，r≈0.385m）。两点都在
+    梁轴线上，肘钳 0° 时半径恒定——刚体上的点，v=ωr 精确成立，
+    不受接触物理（弹跳/外滑）干扰。
     """
     elbow_pos = np.asarray(env.data.body_xpos(elbow_name)).copy()
-    xmat = np.asarray(env.data.body_xmat(elbow_name)).reshape(3, 3).copy()
-    tip_pos = elbow_pos + _FOREARM_LEN * xmat[:, 1]
+    tip_pos = arm.elbow_tip_pos(env, elbow_name)
     out: dict[str, tuple[float, float]] = {}
     for label, p in (("肘盘", elbow_pos), ("推球头", tip_pos)):
         d = p[:2] - arm_xy
@@ -172,18 +163,16 @@ def run_sweep(env: OrcaGymEulerEnv, arm_base_name: str, inner_name: str, outer_n
     比接触点更大的圆上），实测对不上公式，不能作定量验证。
     """
     # 肩/肘关节分别挂在 shoulder / elbow body 上（arm_base 的子 body）
-    shoulder_name = arm_base_name.replace("arm_base", "shoulder")
-    joint_name, qadr, vadr = sim_link.resolve_hinge_joint(env, shoulder_name)
+    (joint_name, qadr, vadr), (elbow_joint, e_qadr, e_vadr) = arm.resolve_arm_joints(env, arm_base_name)
     if joint_name is None:
         _logger.error(
-            f"未在 {shoulder_name} 上找到铰链关节——资产可能不是积木臂。"
+            f"未在 {arm_base_name.replace(arm.ARM_KEYWORD, 'shoulder')} 上找到铰链关节——资产可能不是积木臂。"
             f"请用 --default-scene 运行默认配方。"
         )
         raise SystemExit(1)
     _logger.info(f"[关节] {joint_name}：qpos 地址 {qadr}，dof 地址 {vadr}")
     # 肘关节钳定（防被动肘被反作用力踢弯）：解析失败则不钳（自有臂可能无肘）
-    elbow_name = arm_base_name.replace("arm_base", "elbow")
-    elbow_joint, e_qadr, e_vadr = sim_link.resolve_hinge_joint(env, elbow_name)
+    elbow_name = arm_base_name.replace(arm.ARM_KEYWORD, "elbow")
     if elbow_joint is not None:
         _logger.info(f"[关节] {elbow_joint} 钳定 0°——肘不锁会被球反踢弯，推球变蹭球")
 
@@ -236,14 +225,13 @@ def run_sweep(env: OrcaGymEulerEnv, arm_base_name: str, inner_name: str, outer_n
         elif frame == m_skip + m_window and beam_polar0:
             for label, (phi2, r2) in polars.items():
                 phi1, r1 = beam_polar0[label]
-                dphi = abs((phi2 - phi1 + np.pi) % (2 * np.pi) - np.pi)
+                dphi = abs(sim_link.wrap_to_pi(phi2 - phi1))
                 beam_speed[label] = dphi * 0.5 * (r1 + r2) / (m_window * env.dt)
                 beam_radius[label] = 0.5 * (r1 + r2)
 
         # 4) 球接触检测（累计位移 > _CONTACT_TRAVEL_M）+ 定性观察速度
         for name in (inner_name, outer_name):
-            xy = sim_link.read_xy(env, name)
-            if name not in contact_frame and float(np.linalg.norm(xy - xy0[name])) > _CONTACT_TRAVEL_M:
+            if name not in contact_frame and sim_link.travelled(env, name, xy0[name]) > _CONTACT_TRAVEL_M:
                 contact_frame[name] = frame
                 _logger.info(
                     f"[接触] {name} 累计移动超 {_CONTACT_TRAVEL_M * 100:.0f}cm"
@@ -256,7 +244,7 @@ def run_sweep(env: OrcaGymEulerEnv, arm_base_name: str, inner_name: str, outer_n
                 elif frame == w_frame + b_window and name in window_polar:
                     phi1, r1 = window_polar[name]
                     phi2, r2 = _read_polar(env, name, arm_xy)
-                    dphi = abs((phi2 - phi1 + np.pi) % (2 * np.pi) - np.pi)
+                    dphi = abs(sim_link.wrap_to_pi(phi2 - phi1))
                     ball_speed[name] = dphi * 0.5 * (r1 + r2) / (b_window * env.dt)
 
     # 报告：梁上两点（定量验证——v/r = ω 且 速度比 = 半径比）
@@ -321,8 +309,8 @@ def main() -> int:
     env = sim_link.connect_simulation_env(args.addr)
     # 检索策略：默认配方模式精确命中自己 spawn 的 arm_1（视口里用户
     # 手动拖的其它臂实例不会抢匹配）；用户自摆场景模式退回关键字首个匹配
-    arm_base = find_body(env, "arm_1" if args.default_scene else _ARM_KEYWORD)
-    balls = [n for n in env.model.get_body_names() if _BALL_KEYWORD in n.lower()]
+    arm_base = find_body(env, "arm_1" if args.default_scene else arm.ARM_KEYWORD)
+    balls = [n for n in env.model.get_body_names() if arm.BALL_KEYWORD in n.lower()]
     if arm_base is None or len(balls) < 2:
         _logger.error(
             "未找到积木臂（body 名含 arm_base）或不足两个球。"

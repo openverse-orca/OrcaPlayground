@@ -7,9 +7,11 @@
     <light cutoff="30" pos="0 1 1" dir="0 -1 -2"/>
     <light cutoff="30" pos="0 -1 1" dir="0 1 -2"/>
 
-    <!-- Floor: 0.05 x 5 x 5 horizontal plate, top surface at z=0 -->
+    <!-- Floor: 0.05 x 5 x 5 horizontal plate, top surface at z=0.
+     rgba 已按视口洗白 ×0.5 深化（car_diff 校色惯例）——源值偏深是
+     故意的，OrcaLab 视口光照会把它洗浅 -->
     <geom type="box" contype="1" conaffinity="1" density="50"
-          rgba="0.35 0.55 0.75 1"
+          rgba="0.18 0.28 0.38 1"
           solimp="0.5 0.7 0.01" friction="0.5 0.004 0.0003"
           solref="0.02 1" priority="0" margin="0" condim="3" group="0"
           pos="0 0 -0.025"

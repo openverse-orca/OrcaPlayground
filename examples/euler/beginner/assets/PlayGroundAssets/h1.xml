@@ -127,6 +127,13 @@
         <geom class="collision" mesh="torso_link"/>
         <geom class="visual" material="white" mesh="logo_link"/>
         <site name="imu" size="0.01" pos="-0.04452 -0.01891 0.27756"/>
+        <!-- 头部相机：装在躯干正前方（胸口最高点前方 1.5 cm），俯视 30°，640×480。
+             相机的 quat 按导入器的读取方式标定（导入器按 x y z w 读取相机 quat，引擎把旋转矩阵的行
+             依次当作画面的右、前、上方向），不是 MuJoCo 标准写法；改动数值后画面朝向会变。
+             camera_head_frame 是与相机同位置、同朝向的标记点，按 MuJoCo 标准写法记录相机的
+             朝向（x 向右、y 向上、z 向后），课程用它读取相机的位置和视线方向。 -->
+        <site name="camera_head_frame" pos="0.14 0 0.70" quat="0.612372 0.353553 -0.353553 -0.612372"/>
+        <camera name="camera_head" pos="0.14 0 0.70" quat="-0.183013 0.183013 -0.683013 0.683013" fovy="90"/>
         <body name="left_shoulder_pitch_link" pos="0.0055 0.15535 0.42999" quat="0.976296 0.216438 0 0">
           <inertial pos="0.005045 0.053657 -0.015715" quat="0.814858 0.579236 -0.0201072 -0.00936488" mass="1.033"
             diaginertia="0.00129936 0.000987113 0.000858198"/>

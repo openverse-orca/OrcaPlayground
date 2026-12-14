@@ -7,7 +7,7 @@
 对比记忆：spawn 的 ActorSpec 只有 位置/旋转/缩放，形状和姿态在
 spawn 时确定；颜色属于材质，spawn 后由 set_material_info 控制。
 
-⚠️ 本课采用「编辑配方 → 重建场景」模式（REQUIREMENTS.md FR-S07）：
+⚠️ 本课采用「编辑配方 → 重建场景」模式：
 重新运行会清空并重建教学场景，不是运行时热编辑。
 
 用法:

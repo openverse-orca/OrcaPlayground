@@ -1,11 +1,11 @@
 """场景配方助手 — 声明式 Actor 配方 + spawn + 资产竞态退避重试。
 
-教学约定（FR-A07）：课程代码里的摆放用「位置(米) + 欧拉角(度)」表达，
+教学约定：课程代码里的摆放用「位置(米) + 欧拉角(度)」表达，
 四元数转换收口在本模块，避免每课重复处理 wxyz/xyzw 约定。
 
-资产竞态背景（REQUIREMENTS.md §3.3）：引擎侧 spawnable 资产表为一次性
+资产竞态背景：引擎侧 spawnable 资产表为一次性
 填充，云端订阅资产可能晚注册，导致 AddActor 首次失败——此处带退避
-重试，耗尽后给出「重启 OrcaLab」的明确指引（FR-N06）。
+重试，耗尽后给出「重启 OrcaLab」的明确指引。
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def setup_console_logging() -> None:
     """
     get_orca_logger().set_console_level("INFO")
 
-# FR-N06：AddActor 失败退避重试参数
+# AddActor 失败退避重试参数
 _RETRY_ATTEMPTS = 3
 _RETRY_BACKOFF_S = 2.0
 
@@ -150,7 +150,7 @@ def spawn_recipe(addr: str, specs: list[ActorSpec]) -> OrcaGymScene:
 def _add_actor_with_retry(
     scene: OrcaGymScene, spec: ActorSpec, *, attempt_label: str = ""
 ) -> None:
-    """单个 Actor 的添加，带 FR-N06 退避重试与中文指引。"""
+    """单个 Actor 的添加，带退避重试与中文指引。"""
     actor = _to_actor(spec)
     last_error: Exception | None = None
     for attempt in range(1, _RETRY_ATTEMPTS + 1):

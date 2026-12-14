@@ -1,0 +1,94 @@
+<mujoco model="CameraStand">
+  <!-- 相机支架教具（阶段 7 的 37/38 课）：三脚架 + 立杆 + 云台 + 一台日常外形的相机。
+
+  本文件是教学资产包的源资产，经资产包导入后由课程经
+  _common/assets.py 的 CAMERA_STAND 常量引用。
+
+  为什么要它：37、38 课原先把相机装在 H1 人形机器人身上，而 H1 不加
+  控制时约 0.3 秒就会倒下，拍照只能挤在开场的 0.3 秒里完成，学习者
+  来不及看。支架是静态的（没有关节，导入后焊接在世界上），不会倒。
+
+  结构：
+    stand_base（静态，三脚架 + 立杆 + 云台 + 相机）
+      ├─ 三条支腿：从立杆上的三脚架座 (0, 0, 1.0) 斜向下撑到地面，落点
+      │  围成半径 0.40 m 的圆——支腿全在相机的视野之外（相机俯视 30°、
+      │  视场角 90°，画面最下缘落地的位置离相机约 0.47 m）
+      ├─ 立杆：从三脚架座 (0, 0, 1.0) 到 1.66 m，不到地面
+      ├─ 云台：立杆顶部的底座、短横臂和一颗球头，托住相机
+      └─ 相机：日常相机的外形（机身、手柄、取景器、快门钮、模式转盘、
+         镜头筒），用 sand3d 生成网格（见 camera_stand/build_camera_head.py，
+         重新生成的命令写在脚本开头）。相机位置 (0.14, 0, 1.74) 在镜头筒
+         里面，朝 +x 方向俯视 30°，640×480、视场角 90°。整只相机头都在
+         相机近裁剪面（0.2 m）以内，不会出现在相机自己拍到的画面里。
+         网格只用来显示（不参与碰撞），碰撞由文件里的基本几何体承担。
+
+  配色：取自配色卡网站 peiseka.com 的「命运转折点配色方案」（三根支腿是深色，
+  其余部分用暖色）：
+    #2b160b 深褐（配色卡里最深的颜色，当「黑色聚合塑料」用）—— 三条支腿
+    #faa94d 浅橙 —— 立杆、相机机身和镜头筒（主色）
+    #fc3700 橙红 —— 三脚架座、镜头前圈的装饰环
+    #f59a07 琥珀黄 —— 云台（底座、短横臂、球头）
+
+  颜色写法：引擎把 rgba 的数值当作线性空间的颜色显示，配色卡上的十六进制
+  色值是 sRGB 空间的，直接照抄显示出来会偏浅（2026-12-11 实测：#3d3d3d
+  显示成中灰，#bb4f4f 显示成粉色，#2b160b 显示成棕色）。所以下面的 rgba 是
+  把配色卡的色值换算到线性空间之后的结果：
+      线性值 = ((sRGB 值 + 0.055) / 1.055) ^ 2.4（sRGB 值不超过 0.04045 时
+      直接除以 12.92）
+
+  相机位姿与原先 H1 上的相机保持一致（H1 站立时相机在世界坐标约
+  (0.13, 0, 1.74)），所以课程里的拍照位置和对照数字基本不变；画面
+  的区别是：最下方不再露出机器人的两只手。
+
+  相机的朝向写法（2026-12-14 云端重标定，见 ASSETS.md「相机载体」）：
+  相机与标记点 camera_head_frame 同位置、同朝向，quat 均为 MuJoCo 标准
+  写法（w x y z；相机局部系 x 向右、y 向上、z 向后），朝 +x、俯视 30°；
+  课程用 _common/camera_link.py 的 camera_pose 读取相机的位置和视线方向。
+  此前相机 quat 按旧版本地导入器的非标读法（x y z w）标定，云端上架后
+  实测画面 180° 翻转，故改为标准写法。注意：
+  旧版本地导入器仍按 x y z w 读取——用它重新导入本文件，相机朝向会错。 -->
+
+  <compiler angle="radian" meshdir="camera_stand"/>
+
+  <asset>
+    <!-- 命运转折点配色方案：#2b160b / #faa94d / #fc3700 / #f59a07（rgba 已换算到线性空间） -->
+    <material name="stand_dark" rgba="0.0242 0.0080 0.0033 1"/>
+    <material name="stand_orange" rgba="0.9560 0.3968 0.0742 1"/>
+    <material name="stand_red" rgba="0.9734 0.0382 0.0000 1"/>
+    <material name="stand_amber" rgba="0.9131 0.3231 0.0021 1"/>
+    <!-- 相机头网格：原点是相机位置，+x 是镜头朝向，单位是米 -->
+    <mesh name="camera_body" file="camera_body.obj"/>
+    <mesh name="lens_ring" file="lens_ring.obj"/>
+  </asset>
+
+  <worldbody>
+    <body name="stand_base" pos="0 0 0">
+      <!-- 三条支腿：从三脚架座 (0, 0, 1.0) 斜向下撑到地面，落点半径 0.40 m -->
+      <geom name="leg_front" type="capsule" fromto="0 0 1.0 0.40 0 0.02" size="0.02"
+            material="stand_dark"/>
+      <geom name="leg_back_left" type="capsule" fromto="0 0 1.0 -0.20 0.346 0.02" size="0.02"
+            material="stand_dark"/>
+      <geom name="leg_back_right" type="capsule" fromto="0 0 1.0 -0.20 -0.346 0.02" size="0.02"
+            material="stand_dark"/>
+      <!-- 三脚架座：三条支腿在立杆上的汇合处 -->
+      <geom name="leg_hub" type="box" pos="0 0 1.0" size="0.05 0.05 0.06" material="stand_red"/>
+      <!-- 立杆：从三脚架座到 1.66 m（不到地面，否则在三根支腿中间像第四根支腿） -->
+      <geom name="mast" type="capsule" pos="0 0 1.33" size="0.03 0.30" material="stand_orange"/>
+      <!-- 云台：底座、短横臂、球头，托住相机底部 -->
+      <geom name="head_base" type="box" pos="0 0 1.665" size="0.04 0.04 0.025" material="stand_amber"/>
+      <geom name="head_arm" type="box" pos="0.04 0 1.665" size="0.045 0.02 0.015" material="stand_amber"/>
+      <geom name="head_ball" type="sphere" pos="0.07 0 1.678" size="0.015" material="stand_amber"/>
+      <!-- 相机头：只用来显示，不参与碰撞 -->
+      <geom name="camera_body" type="mesh" mesh="camera_body" pos="0.14 0 1.74"
+            material="stand_orange" contype="0" conaffinity="0"/>
+      <geom name="lens_ring" type="mesh" mesh="lens_ring" pos="0.14 0 1.74"
+            material="stand_red" contype="0" conaffinity="0"/>
+      <!-- 位姿标记点：与相机同位置、同朝向（MuJoCo 标准写法 w x y z） -->
+      <site name="camera_head_frame" pos="0.14 0 1.74" quat="0.612372 0.353553 -0.353553 -0.612372"/>
+      <!-- 相机：MuJoCo 标准写法（w x y z），与标记点同值——朝 +x、俯视 30°。
+           旧值 -0.183013 0.183013 -0.683013 0.683013 按旧导入器 x y z w
+           读法标定，云端解析为翻转画面，2026-12-14 废弃 -->
+      <camera name="camera_head" pos="0.14 0 1.74" quat="0.612372 0.353553 -0.353553 -0.612372" fovy="90"/>
+    </body>
+  </worldbody>
+</mujoco>

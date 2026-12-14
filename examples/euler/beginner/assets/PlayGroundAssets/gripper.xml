@@ -1,0 +1,208 @@
+<mujoco model="Gripper">
+  <!-- 平行双指夹爪教具（阶段 6 操作分支 36/45 课）：铝型材龙门 + 双指滑动 + 升降轴。
+
+  本文件是教学资产包的源资产，经资产包导入后由课程经
+  _common/assets.py 的 GRIPPER 常量引用。
+
+  造型（变体 A：工业铝型材龙门风，sand3d 网格化）：铝型材方立柱
+  （四面嵌深色型材槽）+ 安装底板；**龙门式结构**——两侧导轨柱固定，
+  横梁是升降动子（梁端滑套卡在柱身导轨上滑），手指再挂横梁底面沿
+  y 合拢；手指 = 铝指板 + 贴梁底滑块，中下段套**橙色橡胶箍**（增
+  摩擦垫，内侧面就是夹持面 |y|=0.175 m，与碰撞盒夹持面齐平）。
+  源程序 gripper/build_gripper.py（重新生成的命令写在脚本开头）。
+  网格只负责显示；碰撞、质量、伺服、36 课教学数字见下方铭牌。
+
+  结构（俯视约定：+x 为「桌后」，+y 为左；夹爪开口沿 y）：
+    base（静态台座，无关节 → spawn 后焊接不动）
+      ├─ 立柱（0.12×0.12×0.5 m）+ 工作台板（顶面 0.516 m）
+      ├─ 双侧导轨柱（60×60×550，z 0.5..1.05——横梁沿柱导轨升降）
+      └─ lifter（升降轴，slide z，行程 [0, 0.15] m）
+          ├─ 横梁（rail 碰撞盒 mass 0.4 kg 当配重；梁端贴柱滑行）
+          └─ finger_left / finger_right（挂梁底面，沿 y 滑动，
+             各配 position 执行器）
+
+  门的几何边界（实测踩坑，写死在结构里）：
+      待夹物活动区 = 以开口为中心、x/y 各 ±0.15 m、z 0.518–0.818 m
+      的长方体（0.3 m 宽 box_blue 竖放就是它的极限）。**任何固定台座
+      结构不得进入该区**：侧柱立在 y ±0.222 外；横梁是动子，行程内
+      梁底最低 0.83 > 0.818——始终在活动区上方。手指随升降进入该区
+      是「夹持方」，不受此限。
+      布局演变（防穿模的三次实测）：① 横梁在 x=0 平面 → 手指升降
+      整段穿过梁体（视口穿模）；② 门架整体后置 x=-0.055 → 不穿了，
+      但滑块贴脸滑时面前没有实体导轨（大部分行程悬空、「假」）；
+      ③ 现方案龙门式——**梁是升降动子、手指挂梁底**，力的传递链
+      全程有实体支撑（手指→梁→柱），无悬空无穿模。
+
+  手指几何与行程（36 课「行程」概念的实体）：
+      手指半厚（y）0.015 m；开口位 y = ±0.19（内侧面间隙 0.35 m）
+      滑动行程 range/ctrlrange = [0, 0.175] m，ctrl = 合拢量 c：
+      左指 y = −0.19 + c、右指 y = +0.19 − c——两指同一个 c，开口
+      对称收拢。开口宽度 = 2×(0.19 − c) − 0.03。
+      待夹物兼容：cube_small（0.1 m）与 box_blue（0.3 m）都放得进
+      开口（36 课挑战「换物体宽度」的两位主角）。
+
+  升降轴铭牌（36 课第四幕「提起」的动力）：
+      lift_servo：position 执行器 kp=2000、kv=100 → 升降动子自重
+      = 横梁 0.4 + 双指 0.6 = 1.0 kg，ζ = 100/(2√(2000×1.05)) ≈ 1.09
+      （稍过阻尼，提起不点头）；夹住 cube_small（0.05 kg）总 1.05 kg
+      → 静差 = mg/kp = 1.05×9.81/2000 ≈ 5.1 mm（27 课静差公式的
+      「负载版」：指令 0.12 m 提到位约 0.115 m）。
+      ctrl 单位 = 提升高度（m），限幅 [0, 0.15]，力幅 ±40 N
+      （提升 1.05 kg 需 ≈10.3 N，余量近 4 倍）。
+      提起的物理链（36 课第四幕验证点）：夹持力 2.5 N/指 × 2 指 ×
+      橡胶箍 μ=2 → 摩擦上限 10 N ≥ 方块重力 0.05×9.81 ≈ 0.49 N，
+      安全系数 10——**方块被摩擦力吊在指箍上**，升到半空不掉。
+
+  伺服铭牌（27 课位置伺服的同款参数，故意的）：
+      finger_left_servo / finger_right_servo：position 执行器
+      kp=100、kv=8 → 手指 m=0.3 kg → ωn=√(kp/m)≈18.3 rad/s、
+      ζ = kv/(2√(kp·m)) ≈ 0.73（良好阻尼：合拢快而不冲撞）
+      ctrl 单位 = 合拢量（m），限幅 [0, 0.175]；力幅 ±20 N。
+      27 课的静差公式在这里反用：τ = kp×(目标−实际)——夹到物体后
+      手指停住，「没走完的行程 × kp」就是持续施加的夹持力。
+
+  橡胶箍的接触铭牌（priority=1 独占接触参数，教具方说了算）：
+      滑动摩擦 2.0（橡胶对纸箱的量级）+ 硬接触（solref 0.005 s，
+      蠕滑 ≈0.25 mm/s）——提起幕吊 3 s 滑移仅 ~7 mm，方块跟手；
+      若不独占，待夹物自带的软接触（solref 0.02）会让蠕滑升到
+      4 mm/s，吊 10 s 直接滑脱（实测踩坑，见 36 课「解释结果」）。
+
+  指垫高度（实测踩坑）：
+      指垫必须覆盖**待夹物的重心高度**：pad 短了（早期版本只到
+      z=0.708）夹 0.3 m 宽 box_blue 时压力中心低于物心 50 mm，
+      挤压力变成倾覆力矩——方块被顶翻逃逸。现指垫覆盖 z 0.53–0.806
+      （半高 0.138、中心 0.668），对 cube_small（心 0.578）与
+      box_blue（心 0.668）压力中心都落在物心附近——两指对称挤压、
+      净力为零，宽物窄物都夹得稳。
+
+  数值对照表（36 课四幕，cube_small 0.1 m 宽）：
+      开→近 c=0.10：无接触，手指精确走到 0.10（水平滑轨无重力分量
+        → 位置伺服无静差；对照 27 课摆的静差来源）
+      合拢 c=0.15：目标开口 0.05 < 物宽 0.1 → 手指停在 c=0.125
+        （= 0.19−0.05−0.015），开口恰为物宽 0.100 m（夹爪即「量宽仪」，
+        硬接触下实测 99.3 mm），未走完 0.025 m → 夹持力 2.5 N/指
+      提起 lift=0.12（保持 c=0.15，斜坡发送）：升降静差 ≈5.1 mm →
+        实提 ≈0.115 m，方块离台、不掉（摩擦 2×2.5×2 > mg 0.49 N）
+      松开 lift=0 → c=0：降回、两指回到 ±0.19，方块坐回平台。
+      换 box_blue 缩放 0.6（宽 0.18 m、0.29 kg）重跑：合拢停在 c=0.085
+      （开口 0.180 m）、夹持力 6.5 N/指，摩擦 2×6.5×2 > mg 2.87 N——
+      宽物也提得起；升降静差增至 (1.0+0.29)×9.81/2000 ≈ 6.3 mm。
+
+  碰撞设计：
+      手指/升降组件是 base 的孙体（base → lifter → finger），MuJoCo
+      父子过滤不再覆盖——显式 <exclude> 排除三对：finger×base 两对
+      （手指与台座本无重叠，防改配方越界）；lifter×base 一对——
+      **梁端贴柱滑行的接触按「理想导轨」排除**（无摩擦无碰撞），
+      真实导轨的摩擦属 45 课再谈。升降横梁配重即 rail 碰撞盒
+      （mass 0.4，contype=0 不与其他物体接触碰撞——它是 lifter 的
+      惯量壳兼质量铭牌）。待夹物是独立 Actor（freejoint），与手指/
+      平台正常接触。
+
+  spawn 摆放：夹爪原点 = 立柱底面（含 12 mm 安装底板），pos 的
+      z ≈ 0.012 m（坐实地面 0.01 + 2 mm）。待夹物另 spawn：
+      cube_small 世界 z ≈ 0.55（含 ≤5 cm 自由落差，课程开场静置
+      1 s 落稳在平台上）。
+
+  课程用法：
+    36 gripper_control：四幕（近→合→提→松），行程/接触/夹持力/摩擦吊挂
+    45 pick_and_place：分阶段动作（接近/夹紧/抬起/搬运/松开）——
+      本教具的夹紧+提起段即 36 课内核，届时复用。
+  -->
+
+  <compiler angle="radian" meshdir="gripper"/>
+  <option integrator="implicitfast"/>
+
+  <asset>
+    <!-- 变体 A 工业铝型材龙门风配色：深铝 + 近黑型材槽 + 炭灰台板 +
+         焙茶橙指箍（与 car_diff 的橙同值）。灰系已按视口洗白效应 ×0.5
+         深化（car_diff 第四轮校色惯例——线性亮灰在 OrcaLab 视口会被
+         洗成灰白；橙/近黑两色已定稿不动） -->
+    <material name="grip_alu" rgba="0.31 0.31 0.33 1"/>
+    <material name="grip_steel" rgba="0.23 0.23 0.25 1"/>
+    <material name="grip_dark" rgba="0.05 0.05 0.06 1"/>
+    <material name="grip_orange" rgba="0.75 0.28 0.10 1"/>
+    <!-- sand3d 网格（gripper/build_gripper.py 生成，Z-up、米）：
+         base/frame/slots/plate 原点 = 立柱底面；beam 系原点 = lifter
+         原点（随升降动）；finger 系原点 = 指垫中心 -->
+    <mesh name="gripper_base" file="gripper_base.obj"/>
+    <mesh name="gripper_base_slots" file="gripper_base_slots.obj"/>
+    <mesh name="gripper_frame" file="gripper_frame.obj"/>
+    <mesh name="gripper_plate" file="gripper_plate.obj"/>
+    <mesh name="gripper_beam" file="gripper_beam.obj"/>
+    <mesh name="gripper_beam_trims" file="gripper_beam_trims.obj"/>
+    <mesh name="finger_assembly" file="finger_assembly.obj"/>
+    <mesh name="finger_sleeve" file="finger_sleeve.obj"/>
+  </asset>
+
+  <worldbody>
+    <body name="base">
+      <!-- 视觉（固定部分，均 mass=0 纯显示）：底板+型材立柱、四面槽条、
+           双侧导轨柱、深灰工作台板 -->
+      <geom name="base_visual" type="mesh" mesh="gripper_base" material="grip_alu" mass="0" contype="0" conaffinity="0" group="1"/>
+      <geom name="base_slots_visual" type="mesh" mesh="gripper_base_slots" material="grip_dark" mass="0" contype="0" conaffinity="0" group="1"/>
+      <geom name="frame_visual" type="mesh" mesh="gripper_frame" material="grip_alu" mass="0" contype="0" conaffinity="0" group="1"/>
+      <geom name="plate_visual" type="mesh" mesh="gripper_plate" material="grip_steel" mass="0" contype="0" conaffinity="0" group="1"/>
+
+      <!-- 碰撞体（隐形 group=3，尺寸同旧版方盒）：立柱、平台、双侧导轨柱 -->
+      <geom name="column" type="box" size="0.06 0.06 0.25" pos="0 0 0.25" group="3" rgba="0.23 0.23 0.25 1"/>
+      <!-- 平台板：顶面 z=0.516（半厚 0.008），待夹物坐在上面 -->
+      <geom name="plate" type="box" size="0.14 0.27 0.008" pos="0 0 0.508" group="3" rgba="0.23 0.23 0.25 1"/>
+      <!-- 双侧导轨柱：加高到 z 1.05（梁最高位 0.89+0.15=1.04 < 柱顶），
+           立在物体活动区外（y ±0.222） -->
+      <geom name="post_left" type="box" size="0.03 0.025 0.275" pos="0 0.25 0.775" group="3" rgba="0.23 0.23 0.25 1"/>
+      <geom name="post_right" type="box" size="0.03 0.025 0.275" pos="0 -0.25 0.775" group="3" rgba="0.23 0.23 0.25 1"/>
+
+      <!-- 升降动子（36 课第四幕「提起」）：横梁 + 双指整体升降。
+           rail 碰撞盒 = 横梁（mass 0.4 兼配重与惯量壳，contype=0——
+           梁端与柱的贴合滑行由 lifter×base exclude 排除，梁不与
+           任何物体产生接触碰撞）；梁视觉 = beam + beam_trims
+           （滑套与前脸槽条） -->
+      <body name="lifter" pos="0 0 0">
+        <joint name="lift_joint" type="slide" axis="0 0 1" range="0 0.15"/>
+        <geom name="rail" type="box" size="0.03 0.22 0.02" pos="0 0 0.85" mass="0.4" contype="0" conaffinity="0" group="3" rgba="0.23 0.23 0.25 1"/>
+        <geom name="beam_visual" type="mesh" mesh="gripper_beam" material="grip_alu" mass="0" contype="0" conaffinity="0" group="1"/>
+        <geom name="beam_trims_visual" type="mesh" mesh="gripper_beam_trims" material="grip_dark" mass="0" contype="0" conaffinity="0" group="1"/>
+
+        <!-- 左指：开口位 y=−0.19，滑轴向 +y（合拢方向），行程 [0, 0.175]。
+             碰撞体=隐形 box（质量 0.3 kg，指垫覆盖 z 0.53–0.806）；
+             视觉=铝指板+贴梁底滑块（finger_assembly）+ 橙色橡胶箍 -->
+        <body name="finger_left" pos="0 -0.19 0.668">
+          <joint name="finger_left_joint" type="slide" axis="0 1 0" range="0 0.175"/>
+          <geom name="finger_left_collision" type="box" size="0.02 0.015 0.138" mass="0.3"
+                friction="2 0.01 0.001" solimp="0.9 0.95 0.001" solref="0.005 1" priority="1"
+                group="3" rgba="0.75 0.28 0.10 1"/>
+          <geom name="finger_left_visual" type="mesh" mesh="finger_assembly" material="grip_alu" mass="0" contype="0" conaffinity="0" group="1"/>
+          <geom name="finger_left_sleeve" type="mesh" mesh="finger_sleeve" material="grip_orange" mass="0" contype="0" conaffinity="0" group="1"/>
+        </body>
+
+        <!-- 右指：开口位 y=+0.19，滑轴向 −y（合拢方向），行程 [0, 0.175] -->
+        <body name="finger_right" pos="0 0.19 0.668">
+          <joint name="finger_right_joint" type="slide" axis="0 -1 0" range="0 0.175"/>
+          <geom name="finger_right_collision" type="box" size="0.02 0.015 0.138" mass="0.3"
+                friction="2 0.01 0.001" solimp="0.9 0.95 0.001" solref="0.005 1" priority="1"
+                group="3" rgba="0.75 0.28 0.10 1"/>
+          <geom name="finger_right_visual" type="mesh" mesh="finger_assembly" material="grip_alu" mass="0" contype="0" conaffinity="0" group="1"/>
+          <geom name="finger_right_sleeve" type="mesh" mesh="finger_sleeve" material="grip_orange" mass="0" contype="0" conaffinity="0" group="1"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <contact>
+    <!-- 手指/横梁是 base 的孙体（经 lifter），父子过滤不再覆盖——
+         显式排除：手指×台座（本无重叠，防改配方越界）；lifter×base
+         = 梁端贴柱滑行按「理想导轨」处理（无摩擦，真实导轨摩擦
+         属 45 课） -->
+    <exclude body1="finger_left" body2="base"/>
+    <exclude body1="finger_right" body2="base"/>
+    <exclude body1="lifter" body2="base"/>
+  </contact>
+
+  <actuator>
+    <position name="finger_left_servo" joint="finger_left_joint" kp="100" kv="8" ctrlrange="0 0.175" forcerange="-20 20"/>
+    <position name="finger_right_servo" joint="finger_right_joint" kp="100" kv="8" ctrlrange="0 0.175" forcerange="-20 20"/>
+    <!-- 升降轴（36 课第四幕）：kp=2000 让满载（1.05 kg）静差 ≈5.1 mm——
+         见头部注释「升降轴铭牌」的静差公式与安全余量 -->
+    <position name="lift_servo" joint="lift_joint" kp="2000" kv="100" ctrlrange="0 0.15" forcerange="-40 40"/>
+  </actuator>
+</mujoco>

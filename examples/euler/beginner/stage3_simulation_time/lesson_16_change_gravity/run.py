@@ -106,7 +106,7 @@ def main() -> int:
             z0 = sim_link.read_height(env, block_name)
             _logger.info(f"[{label}] g={g:.2f} m/s²，起点 z={z0:.4f}——开始观测")
             # 触地判定：高度单拍骤停（LandingDetector）——不假定静置高度，
-            # 也不依赖速度接口，任意尺寸物体通用（场景无关设计 FR-A08）
+            # 也不依赖速度接口，任意尺寸物体通用（场景无关设计）
             detector = sim_link.LandingDetector(z0)
             t_land: float | None = None
             for _ in range(n_calls):

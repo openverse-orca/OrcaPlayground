@@ -1,0 +1,23 @@
+id: 42
+title: 回放刚才的运动
+stage: 7
+layer: 3
+scene_mode: flexible
+prerequisites: [lesson_41_record_trajectory]
+entry: python -m examples.euler.beginner.stage7_perception.lesson_42_replay_trajectory.run
+asset_packages: [OrcaPlaygroundAssets]
+expected_result: 读回第 41 课的记录（386 行、每行 0.05 s、约 19.3 s），两种方式回放——状态回放（把车逐行摆到记录的位置和朝向上，不做物理步进）：逐行读回的位置与记录最多相差 0.00 mm，用时约 19.3 s；指令回放（把记录里的指令逐行重新发给小车，每行保持 5 拍）：轨迹与记录最多相差 57 mm，用时约 19.3 s。两条轨迹画进 outputs/lesson_42/replay.png
+challenge: 稀疏记录回放预测——回到第 41 课把 RECORD_EVERY 改成 50 重新记录，再用本课回放，先预测：状态回放是否仍与记录一致（一致，偏差 0.00 mm，但每 0.5 s 才挪一下）、指令回放偏多少（最多约 0.82 m，默认记录是 57 mm），写下预测运行对照
+challenge_type: predict
+stage_challenge: 毕业挑战——自设一条路并全程复现：回第 41 课把 WAYPOINTS 改成你的路线（如三角形 (2.0, 0.0)/(1.0, 1.7)/(0.0, 0.0)）重新记录，回本课回放，先预测三问——状态回放还逐行一致吗（一致，回放的就是记录本身，偏差仍 0.00 mm）；指令回放偏差量级变不变（仍几十 mm 级——57 mm 是回字形的数据不是常数，转弯更急的路线略大）；指令回放终点离你的终点路标多远（40 课真值思路：先量 √(dx²+dy²) 再对照俯视图）。验收：三个预测方向正确、状态回放逐行一致、两条轨迹画进同一张俯视图存 outputs/lesson_42/
+rebuild_scene: false
+tunable_params:
+  - name: REPLAY_SPEED
+    default: 1.0
+    unit: 倍（回放速度；2.0 快进、0.5 慢放）
+  - name: --default-scene
+    default: false
+    unit: 布尔开关（自动摆地面 + 小车 + 路标）
+  - name: --input
+    default: outputs/lesson_41/trajectory.csv
+    unit: 文件路径（41 课生成的记录文件）

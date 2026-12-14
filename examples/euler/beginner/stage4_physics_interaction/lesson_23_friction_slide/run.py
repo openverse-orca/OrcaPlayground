@@ -86,7 +86,12 @@ def _read_x(env: OrcaGymEulerEnv, body_name: str) -> float:
 
 
 def _set_friction(env: OrcaGymEulerEnv, floor: str, slick: str, rough: str) -> None:
-    """配两档"鞋底"：地面统一 μ=0.05，光滑块 0.05、粗糙块 0.6。"""
+    """配两档"鞋底"：地面统一 μ=0.05，光滑块 0.05、粗糙块 0.6。
+
+    摩擦数组三元素是 MuJoCo 约定的（滑动, 扭转, 滚动）——本课只调
+    第一位滑动摩擦，后两位保持教具 XML 的资产默认（如 cube.xml 的
+    friction="0.5 0.004 0.0003"），不干扰滑行实验。
+    """
     friction: dict[str, np.ndarray] = {}
     for geom in sim_link.body_geoms(env, floor):
         friction[geom] = np.array([MU_SLICK, 0.004, 0.0003])
