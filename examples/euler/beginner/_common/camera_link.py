@@ -12,7 +12,9 @@
        会被跳过，也就没有帧可取。
 
 本模块把这三步收在一起：每调用一次 capture()，推进一拍并取回这一拍的图像。
-深度图另由 CameraLink.depth_meters 换算成米。
+深度图换算成米分两步：灰度还原（接收端把 0–255 拉伸到 16–235 的逆变换）
+是 38 课的教学内核、写在该课 run.py 里；SDK 的灰度→米换算收在本模块
+gray_to_depth。
 只经公共接口访问（env.start_streaming / get_recorder_manager），不触碰
 录制器内部属性（ruff SLF001）。
 """
@@ -38,9 +40,6 @@ _logger = get_orca_logger()
 _RENDER_INTERVAL_S = 1.0 / 30
 # 等待一帧到达并解码完成的时间上限（秒）
 _FRAME_TIMEOUT_S = 5.0
-# 深度灰度范围的还原系数：真实灰度 = 读数 × 219 / 255 + 16（见 CameraLink.depth_meters）
-_GRAY_SCALE = 219.0 / 255.0
-_GRAY_OFFSET = 16.0
 
 
 class CameraLink:
@@ -98,34 +97,25 @@ class CameraLink:
         manager.stop_recorder(self._camera_name)
         manager.set_streaming_enabled(self._camera_name, False)
 
-    def depth_meters(self, depth_image: np.ndarray) -> np.ndarray:
-        """把深度灰度图换算成以米为单位的深度图 (高, 宽)。
+    def gray_to_depth(self, gray: np.ndarray) -> np.ndarray:
+        """把还原后的深度灰度图交给 SDK 换算成以米为单位的深度图 (高, 宽)。
+
+        深度换算分两步，本方法只做第二步（SDK 调用）；第一步「还原接收端
+        把 0–255 拉伸到 16–235 的灰度」是 38 课的教学内核，写在该课
+        run.py 的 depth_meters() 里。
 
         每个像素的深度是「沿相机正前方量出的距离」（垂直于画面的距离），
         不是斜着量到相机的直线距离——目标在画面中间附近时两者几乎相等。
-        没有拍到东西的像素（如天空）等于量程上限，见 no_hit_depth。
-
-        解码得到的灰度需要先还原：引擎按 0–255 写入灰度，接收端解码时
-        却按 16–235 的范围做了拉伸（2026-12-10 实测：0.86–4.22 m 的 14 个
-        已知距离样本，还原后误差在 −0.09 ~ +0.04 m，不还原则偏低
-        0.12–1.13 m）。两端在解码时被截掉：小于约 0.78 m 的像素读作 0，
-        还原后是约 0.75 m；超过量程上限的像素都读作同一个上限值——这是
-        当前版本接收端的问题，不是相机真的量不到。
+        没有拍到东西的像素（如天空）等于量程上限（灰度 255 经还原与换算
+        后的读数，38 课用它校验天空）；两端在解码时被截掉：小于约
+        0.78 m 的像素读作约 0.75 m，超过量程上限的像素都读作同一个
+        上限值——这是当前版本接收端的问题，不是相机真的量不到。
 
         Args:
-            depth_image: capture() 取回的 "depth" 灰度图。
+            gray: 已还原的单通道灰度图（uint8）。
         """
-        gray = np.asarray(depth_image)
-        if gray.ndim == 3:
-            gray = gray[..., 0]
-        restored = np.clip(gray.astype(np.float64) * _GRAY_SCALE + _GRAY_OFFSET, 0.0, 255.0).astype(np.uint8)
         recorder = self._env.get_recorder_manager().get_recorder(self._camera_name, "depth")
-        return recorder.grayscale_to_depth(restored)
-
-    @property
-    def no_hit_depth(self) -> float:
-        """没有拍到东西的像素的深度读数（量程上限，米）。"""
-        return float(self.depth_meters(np.full((1, 1), 255, dtype=np.uint8))[0, 0])
+        return recorder.grayscale_to_depth(gray)
 
     def _wait_render_window(self) -> None:
         """等到上一个渲染间隔结束，保证这次渲染不被帧率节流跳过。"""
@@ -184,7 +174,7 @@ def depth_to_image(depth_m: np.ndarray, near_m: float, far_m: float) -> np.ndarr
     near_m 以内全白，far_m 及以外全黑；没有拍到东西的像素（远裁剪距离）也是黑。
 
     Args:
-        depth_m: CameraLink.depth_meters 换算出的深度图。
+        depth_m: 已换算成米的深度图（38 课课内 depth_meters 的输出）。
         near_m: 显示范围的下限（米）。
         far_m: 显示范围的上限（米）。
     """

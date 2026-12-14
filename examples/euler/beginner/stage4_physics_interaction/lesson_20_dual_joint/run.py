@@ -49,14 +49,10 @@ from examples.euler.beginner._common.scene_recipe import (
     setup_console_logging,
     spawn_recipe,
 )
+from examples.euler.beginner._common import arm
 from examples.euler.beginner._common import sim_link
 
 _logger = get_orca_logger()
-
-_ARM_KEYWORD = "arm_base"  # 积木臂底座 body（arm_1_arm_base / 自拖实例均含）
-_BALL_KEYWORD = "sphere"  # 球资产内部名（..._sphere）
-
-_TABLE_TOP = 0.75  # 桌面顶高（table_usda 约定）
 
 # ======================= 配方区（改这里） =======================
 # 末端目标点（相对臂底座，米）——球的初始位置即到达路标
@@ -65,12 +61,6 @@ TARGET_Y: float = 0.15
 # 每条路的运动时长（秒）：两关节匀角速同步到达（同时起步同时停）
 MOVE_DURATION: float = 2.0
 # ================================================================
-
-# 积木臂几何（block_arm.xml 源头约定，勿随意改——改臂先改 XML）
-_UPPER_LEN = 0.20  # 肩→肘（上臂梁）
-_FOREARM_LEN = 0.185  # 肘→推球头中心（前臂梁）
-_SHOULDER_RANGE_DEG = 110.0  # 肩关节限位（±）
-_ELBOW_RANGE_DEG = 130.0  # 肘关节限位（±）
 
 
 def build_default_recipe() -> list[ActorSpec]:
@@ -82,10 +72,10 @@ def build_default_recipe() -> list[ActorSpec]:
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
         ActorSpec(name="table_1", asset_path=TABLE, position=(0.0, 0.0, 0.0)),
-        ActorSpec(name="arm_1", asset_path=BLOCK_ARM, position=(0.0, 0.0, _TABLE_TOP)),
+        ActorSpec(name="arm_1", asset_path=BLOCK_ARM, position=(0.0, 0.0, arm.TABLE_TOP)),
         ActorSpec(
             name="ball_1", asset_path=BALL,
-            position=(TARGET_X, TARGET_Y, _TABLE_TOP + 0.15),
+            position=(TARGET_X, TARGET_Y, arm.TABLE_TOP + 0.15),
         ),
     ]
 
@@ -97,7 +87,7 @@ def solve_ik(x: float, y: float, elbow_sign: int) -> tuple[float, float]:
     角度约定：方位角 φ 的方向向量 (−sinφ, cosφ)（绕 z 正转 +y→−x）。
     目标不可达（超出 |L1−L2| ~ L1+L2 伸展范围）时 raise ValueError。
     """
-    l1, l2 = _UPPER_LEN, _FOREARM_LEN
+    l1, l2 = arm.UPPER_LEN, arm.FOREARM_LEN
     d = math.hypot(x, y)
     if not (abs(l1 - l2) < d < l1 + l2):
         raise ValueError(
@@ -113,7 +103,7 @@ def solve_ik(x: float, y: float, elbow_sign: int) -> tuple[float, float]:
 
 def forward_kinematics(t1: float, t2: float) -> tuple[float, float]:
     """正运动学：(肩角, 肘角) → 末端 (x, y)，相对臂底座——验证 IK 用。"""
-    l1, l2 = _UPPER_LEN, _FOREARM_LEN
+    l1, l2 = arm.UPPER_LEN, arm.FOREARM_LEN
     return (
         -l1 * math.sin(t1) - l2 * math.sin(t1 + t2),
         l1 * math.cos(t1) + l2 * math.cos(t1 + t2),
@@ -123,23 +113,16 @@ def forward_kinematics(t1: float, t2: float) -> tuple[float, float]:
 def _check_limits(t1: float, t2: float, label: str) -> None:
     """关节限位检查（XML range 约定），越界即失败——避免驱动无效解。"""
     assert (
-        abs(math.degrees(t1)) <= _SHOULDER_RANGE_DEG
-        and abs(math.degrees(t2)) <= _ELBOW_RANGE_DEG
+        abs(math.degrees(t1)) <= arm.SHOULDER_RANGE_DEG
+        and abs(math.degrees(t2)) <= arm.ELBOW_RANGE_DEG
     ), f"{label}：解 (肩 {math.degrees(t1):.1f}°, 肘 {math.degrees(t2):.1f}°) 超出关节限位"
 
 
 def _read_end_effector(
     env: OrcaGymEulerEnv, elbow_name: str, base_xy: np.ndarray
 ) -> np.ndarray:
-    """实测推球头位置（相对臂底座）：肘 body 位置 + 旋转矩阵的前臂方向。
-
-    前臂沿 elbow body 的局部 +y 伸出 0.185m（XML 约定），xmat 第 2 列
-    即局部 +y 在世界的方向（(9,) 行优先 reshape 后取列）。
-    """
-    elbow_pos = np.asarray(env.data.body_xpos(elbow_name)).copy()
-    xmat = np.asarray(env.data.body_xmat(elbow_name)).reshape(3, 3).copy()
-    tip = elbow_pos + _FOREARM_LEN * xmat[:, 1]
-    return tip[:2] - base_xy
+    """实测推球头位置（相对臂底座）：arm.elbow_tip_pos 沿肘的局部 +y 伸出。"""
+    return arm.elbow_tip_pos(env, elbow_name)[:2] - base_xy
 
 
 def _move_both_joints(
@@ -172,14 +155,15 @@ def _move_both_joints(
 def run_dual_joint(env: OrcaGymEulerEnv, arm_base_name: str) -> None:
     """两条关节路径先后到达同一目标点——逆解多解现场验证。"""
     # 关节地址：肩挂在 shoulder body、肘挂在 elbow body（arm_base 的子链）
-    shoulder_name = arm_base_name.replace("arm_base", "shoulder")
-    elbow_name = arm_base_name.replace("arm_base", "elbow")
+    elbow_name = arm_base_name.replace(arm.ARM_KEYWORD, "elbow")
     joints: dict[str, tuple[str, int, int]] = {}
-    for label, body in (("肩", shoulder_name), ("肘", elbow_name)):
-        joint_name, qadr, vadr = sim_link.resolve_hinge_joint(env, body)
+    for label, (joint_name, qadr, vadr) in zip(
+        ("肩", "肘"), arm.resolve_arm_joints(env, arm_base_name), strict=True
+    ):
         if joint_name is None:
             _logger.error(
-                f"未在 {body} 上找到铰链关节——资产可能不是积木臂。"
+                f"未在 {arm_base_name.replace(arm.ARM_KEYWORD, 'shoulder' if label == '肩' else 'elbow')}"
+                " 上找到铰链关节——资产可能不是积木臂。"
                 f"请用 --default-scene 运行默认配方。"
             )
             raise SystemExit(1)
@@ -188,7 +172,7 @@ def run_dual_joint(env: OrcaGymEulerEnv, arm_base_name: str) -> None:
 
     d = math.hypot(TARGET_X, TARGET_Y)
     _logger.info(
-        f"[几何] 肩→肘 {_UPPER_LEN}m，肘→末端 {_FOREARM_LEN}m，"
+        f"[几何] 肩→肘 {arm.UPPER_LEN}m，肘→末端 {arm.FOREARM_LEN}m，"
         f"目标 ({TARGET_X:+.2f}, {TARGET_Y:+.2f})，距离 {d:.2f}m"
     )
 
@@ -263,7 +247,7 @@ def main() -> int:
     env = sim_link.connect_simulation_env(args.addr)
     # 检索策略：默认配方模式精确命中自己 spawn 的 arm_1（视口里用户
     # 手动拖的其它臂实例不会抢匹配）；用户自摆场景模式退回关键字首个匹配
-    arm_base = find_body(env, "arm_1" if args.default_scene else _ARM_KEYWORD)
+    arm_base = find_body(env, "arm_1" if args.default_scene else arm.ARM_KEYWORD)
     if arm_base is None:
         _logger.error(
             "未找到积木臂（body 名含 arm_base）。"
@@ -273,7 +257,7 @@ def main() -> int:
         if scene is not None:
             scene.close(auto_restore=False)  # 只关连接不清场，资产留在视口供课后观察
         return 1
-    balls = [n for n in env.model.get_body_names() if _BALL_KEYWORD in n.lower()]
+    balls = [n for n in env.model.get_body_names() if arm.BALL_KEYWORD in n.lower()]
     if not balls:
         _logger.warning("场景里没有球——末端仍会到达目标点，但没有路标对照")
 

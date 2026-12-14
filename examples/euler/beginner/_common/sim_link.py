@@ -8,7 +8,7 @@
 
 设计依据（OrcaGym Euler 架构公共 API 契约）：
     - 步进走 do_simulation(ctrl, n_frames)，控制量必须整块传 buffer；
-    - 循环内必须 render() 才能推送状态到 O3DE 视口（FR-N07）；
+    - 循环内必须 render() 才能推送状态到 O3DE 视口；
     - 全部经公共方法访问，不触碰 _mjModel / _mjData（SLF001）。
 """
 
@@ -89,6 +89,15 @@ def read_xy(env: OrcaGymEulerEnv, body_name: str) -> np.ndarray:
     公共读数入口。
     """
     return np.asarray(env.data.body_xpos(body_name)).copy()[:2]
+
+
+def travelled(env: OrcaGymEulerEnv, body_name: str, origin_xy: np.ndarray) -> float:
+    """读物体相对起点的累计位移（米）——19/21 课接触判定共用的读数入口。
+
+    「被推着走」的判据用累计位移不用单拍位移：球被低速推行时单拍
+    位移与阈值难以区分，累计没有这个歧义（两课常量注释详述实测踩坑）。
+    """
+    return float(np.linalg.norm(read_xy(env, body_name) - np.asarray(origin_xy)))
 
 
 def body_geoms(env: OrcaGymEulerEnv, body_name: str) -> list[str]:
@@ -185,7 +194,7 @@ def resolve_free_joint(
 ) -> tuple[str | None, int]:
     """解析目标 body 挂载的自由关节（free joint），返回 (关节名, qpos 起始地址)。
 
-    场景无关设计（FR-A08）：不假定 qpos 布局，经 model.get_joint_dict()
+    场景无关设计：不假定 qpos 布局，经 model.get_joint_dict()
     的 BodyID / Type(0=mjJNT_FREE) / QposIdxStart 公共字段解析。
     无自由关节返回 (None, -1)——调用方据此给出指引（不假定任意 Actor
     都有自由关节）。
@@ -239,42 +248,10 @@ def resolve_joint(
     for joint_name, info in env.model.get_joint_dict().items():
         if info["BodyID"] == body_id and info["Type"] == joint_type:
             qadr = int(info["QposIdxStart"])
-            if joint_type == 3:  # hinge：dof 地址 = 按 hinge 关节顺序累计
-                dofadr = _hinge_dof_address(env, joint_name)
-                return joint_name, qadr, dofadr
+            if joint_type == 3:  # hinge：dof 地址查 MuJoCo 官方地址表（公共 API）
+                return joint_name, qadr, env.jnt_dofadr(joint_name)
             return joint_name, qadr, -1
     return None, -1, -1
-
-
-def free_joint_dof_address(env: OrcaGymEulerEnv, target_joint: str) -> int:
-    """计算自由关节的 dof 地址（qvel 布局索引，前 3 槽为线速度）。
-
-    第 23 课引入：给自由关节物体写初速度（set_joint_qvel）用。
-    与铰链共用 qvel 布局规则：按关节出现顺序，freejoint 占 6 槽、
-    hinge/slide 占 1 槽；get_joint_dict 只给 QposIdxStart，dof 地址
-    需自行累计（见 mjtJoint 文档）。
-    """
-    return _dof_address(env, target_joint)
-
-
-def _hinge_dof_address(env: OrcaGymEulerEnv, target_joint: str) -> int:
-    """计算铰链关节的 dof 地址（qvel 布局索引）。
-
-    qvel 布局按关节出现顺序排布：freejoint 占 6 槽、hinge/slide 占 1 槽。
-    get_joint_dict 只给 QposIdxStart，dof 地址需按此规则自行累计——
-    依据 MuJoCo 的 qpos/qvel 地址分配约定（见 mjtJoint 文档）。
-    """
-    return _dof_address(env, target_joint)
-
-
-def _dof_address(env: OrcaGymEulerEnv, target_joint: str) -> int:
-    """按 qvel 布局规则累计目标关节的 dof 地址（free/hinge 共用）。"""
-    dof = 0
-    for name, info in env.model.get_joint_dict().items():
-        if name == target_joint:
-            return dof
-        dof += 6 if info["Type"] == 0 else 1
-    return -1
 
 
 def kick_body(env: OrcaGymEulerEnv, body_name: str, velocity: np.ndarray) -> None:
@@ -283,11 +260,13 @@ def kick_body(env: OrcaGymEulerEnv, body_name: str, velocity: np.ndarray) -> Non
     set_joint_qvel 只收全量数组：复制当前 qvel，按自由关节 dof 地址
     （前 3 槽线速度）覆写目标分量后整块写回。相比 apply_body_force
     "踢一脚"，写状态可控——对照实验的起点条件才能完全相同。
+    dof 地址查 MuJoCo 官方地址表（公共 API env.jnt_dofadr，18 课起
+    使用；原先 23 课引入的手工累计版已随之移除）。
     """
     joint_name, _ = resolve_free_joint(env, body_name)
     if joint_name is None:
         raise RuntimeError(f"{body_name} 没有自由关节，无法写初速度")
-    dof = free_joint_dof_address(env, joint_name)
+    dof = env.jnt_dofadr(joint_name)
     qvel = np.asarray(env.data.qvel).copy()
     qvel[dof : dof + 3] = np.asarray(velocity, dtype=float)
     env.set_joint_qvel(qvel)
@@ -300,7 +279,7 @@ class LandingDetector:
     不再快速下落（单拍位移 > -stop_per_tick，允许微小回弹），且
     累计下落超过 min_drop → 判定首次接触，当拍即触发。
     为什么不用高度阈值：不同尺寸物体静置高度不同（1m 方块 body 中心
-    落地后约 0.51m，小方块约 0.05m），硬编码阈值会误判（FR-A08）。
+    落地后约 0.51m，小方块约 0.05m），硬编码阈值会误判。
     为什么不用连续停滞：接触后有慢速沉降（实测 0.5s 才完全静止），
     等停滞会晚报约 0.5s；单拍骤停在接触当拍就触发。
     为什么不用 body_cvel：cvel 的逐拍同步时机实测不稳定，做不了当拍判定；

@@ -1,4 +1,4 @@
-"""第 36 课：夹爪张开与闭合 — 阶段 6 操作分支：行程、接触与夹持力。
+"""第 36 课：夹爪张开与闭合 — 阶段 6 操作分支：行程、接触与夹持力、提起。
 
 层 3（用户主导）：场景无关设计——连上 OrcaLab 当前场景，按关键词
 发现手指（body 名含 finger_left/finger_right）；没有就加
@@ -9,23 +9,30 @@
 
     ctrl = c ∈ [0, 0.175]（行程上限）；开口宽度 = 2×(0.19 − c) − 0.03
 
-三幕演出「位置伺服的两种命运」：
+四幕演出「位置伺服的两种命运 + 摩擦吊挂」——教学分两级：
+必学 = 幕 1/2（行程与接触），深化选读 = 幕 3/4（摩擦吊挂 + 负载静差）。
     幕 1 近距（c=0.10）：没碰到东西 → 手指精确走到指令（水平滑轨
         无重力分量，对照 27 课摆的静差——这里没有静差）
     幕 2 合拢（c=0.15）：碰到方块 → 手指停在物面上，指令没走完。
         27 课静差公式在此反用：**没走完的行程 × kp = 持续施加的
         夹持力**；开口恰为物宽——夹爪顺带成了「量宽仪」
-    幕 3 松开（c=0）：手指回到开口位
+    幕 3 提起（lift=0.12，保持夹紧；深化选读）：升降轴把整组手指
+        连同方块提离平台——方块被**指箍摩擦**吊在半空（2×2.5×μ > mg），
+        升降伺服自己则吃下一段负载静差（mg/kp——27 课公式的负载版）
+    幕 4 松开（lift=0 → c=0；深化选读）：降回平台、两指张开，方块坐回原位
 
 用法:
     python -m examples.euler.beginner.stage6_robot_control.lesson_36_gripper_control.run --default-scene
 
 验证点（默认场景，cube_small 0.1 m 宽）:
     1. 幕 1：实际行程 = 0.100 ± 0.002（无接触、无静差）
-    2. 幕 2：手指停在 c≈0.127（= 0.19−0.05−0.015，软接触再压进约 2 mm），
-       开口 ≈ 96 mm（方块宽 100 mm，±5）；未走完 ≈0.023 → 夹持力
-       = kp×0.023 ≈ 2.3 N/指（按几何差 0.025 算是 2.5）
-    3. 幕 3：行程回到 0 ± 0.002，开口全开 0.35 m
+    2. 幕 2：手指停在 c≈0.125（= 0.19−0.05−0.015，硬接触压进不足 1 mm），
+       开口 ≈ 99 mm（方块宽 100 mm，±5）；未走完 ≈0.025 → 夹持力
+       = kp×0.025 ≈ 2.5 N/指（实测 2.47）
+    3. 幕 3：升降实际 ≈ 0.115（指令 0.12 − 静差 (1.0+0.05)×9.81/2000
+       ≈ 5.1 mm，实测 5.2 逐位命中）；未走完行程保持 ≈0.025——方块
+       没掉（若掉了，手指会一路走到指令、夹持力归零）
+    4. 幕 4：行程回到 0 ± 0.002，开口全开 0.35 m
 """
 
 from __future__ import annotations
@@ -83,6 +90,12 @@ EXPECTED_WIDTH: float = 0.100  # 待夹物宽度（验证行据此对齐）
 KP: float = 100.0  # 位置伺服刚度（N/m）——夹持力 = KP × 未走完行程
 OPEN_Y: float = 0.19  # 手指开口位 |y|（m）
 FINGER_HALF_T: float = 0.015  # 手指半厚（m）
+# 幕 3 提起（升降轴铭牌，gripper.xml 的 lift_servo——龙门式：横梁+双指
+# 是升降动子，梁端贴两侧导轨柱滑行）
+LIFT_H: float = 0.12  # 提起目标高度（m）——方块底离平台 ≈12 cm
+LIFT_KP: float = 2000.0  # 升降伺服刚度（N/m）——静差 = 总重×g/LIFT_KP
+LIFT_SELF_KG: float = 1.0  # 升降动子自重（横梁 0.4 + 双指 0.6，铭牌）
+OBJECT_MASS: float = 0.05  # 待夹物质量（kg；换 box_blue 缩放 0.6 时改 0.29）
 # 判稳参数
 SETTLE_TOL_M: float = 0.0002  # 行程变化小于此值视为「停住」
 SETTLE_HOLD_S: float = 0.3  # 停住持续时长（s）
@@ -118,6 +131,14 @@ def resolve_finger_servos(env: OrcaGymEulerEnv) -> tuple[int, int]:
         )
         raise SystemExit(1)
     return i_left, i_right
+
+
+def resolve_lift_servo(env: OrcaGymEulerEnv) -> int | None:
+    """解析升降轴伺服的 ctrl 下标（找不到说明是旧版资产——返回 None，课程退回三幕）。"""
+    for name, info in env.model.get_actuator_dict().items():
+        if "lift_servo" in name:
+            return int(info["ActuatorId"])
+    return None
 
 
 def finger_strokes(
@@ -176,6 +197,60 @@ def run_phase(
     return prev_c
 
 
+def run_lift(
+    env: OrcaGymEulerEnv,
+    ctrl: np.ndarray,
+    i_lift: int,
+    qadr_lift: int,
+    lift_target: float,
+    label: str,
+) -> float:
+    """发一个升降高度并等升降轴停住，返回实际提升量（m）。
+
+    判稳与 run_phase 同款（升降 qpos 变化小于 SETTLE_TOL_M），
+    但判稳窗口放得宽一点：提起时方块跟着动，接触摩擦会带来微抖。
+    """
+    ctrl[i_lift] = lift_target
+    _logger.info(f"[{label}] 指令 lift = {lift_target:.2f} m（保持夹紧 c={CLOSE_C}）")
+    # 斜坡发送（每步 5 mm、80 ms 一步）：伺服一次吃下大阶跃的初始
+    # 加速度会超过指箍摩擦拖住方块的极限，方块在箍上打滑；小步给误差，
+    # 摩擦全程咬得住（实测对比见 README「解释结果」幕 3）
+    wall_start = time.perf_counter()
+    frame = 0
+    if lift_target != 0.0:
+        n_steps = int(round(abs(lift_target) / 0.005)) or 1
+        step_frames = int(round(0.08 / env.dt))
+        for i in range(1, n_steps + 1):
+            ctrl[i_lift] = lift_target * i / n_steps
+            for _ in range(step_frames):
+                env.do_simulation(ctrl, sim_link.FRAME_SKIP)
+                env.render()
+            sim_link.pace(frame * env.dt, wall_start)
+            frame += step_frames
+    settle_tol = 10 * SETTLE_TOL_M  # 升降含负载微抖，判稳阈值放宽 10 倍
+    hold_frames = int(round(SETTLE_HOLD_S / env.dt))
+    report_every = max(1, int(round(REPORT_INTERVAL_S / env.dt)))
+    timeout_frames = int(round(2 * PHASE_TIMEOUT_S / env.dt))
+    stable = 0
+    frame = 0
+    prev_lift: float | None = None
+    while frame < timeout_frames and stable < hold_frames:
+        env.do_simulation(ctrl, sim_link.FRAME_SKIP)
+        env.render()
+        sim_link.pace(frame * env.dt, wall_start)
+        lift = float(np.asarray(env.data.qpos)[qadr_lift])
+        if prev_lift is not None and abs(lift - prev_lift) < settle_tol:
+            stable += 1
+        else:
+            stable = 0
+        prev_lift = lift
+        if frame % report_every == 0:
+            _logger.info(f"[读数] t={frame * env.dt:4.1f}s 升降 {lift:.4f} m（目标 {lift_target:.2f}）")
+        frame += 1
+    assert prev_lift is not None
+    return prev_lift
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="第 36 课：夹爪张开与闭合（阶段 6 操作分支）")
     parser.add_argument("--addr", default="localhost:50051", help="OrcaLab gRPC 地址")
@@ -192,7 +267,7 @@ def main() -> int:
     _logger.info("=" * 60)
     _logger.info("第 36 课：夹爪张开与闭合 — 行程、接触与夹持力")
     _logger.info(
-        f"  三幕：近距 c={APPROACH_C} → 合拢 c={CLOSE_C} → 松开 c={RELEASE_C}"
+        f"  四幕：近距 c={APPROACH_C} → 合拢 c={CLOSE_C} → 提起 lift={LIFT_H} → 松开"
         f"（行程上限 0.175 m，开口 {gap_width(0.0, 0.0) * 1000:.0f} → {gap_width(0.175, 0.175) * 1000:.0f} mm）"
     )
     _logger.info("=" * 60)
@@ -218,11 +293,24 @@ def main() -> int:
 
     try:
         i_left, i_right = resolve_finger_servos(env)
+        i_lift = resolve_lift_servo(env)
         joint_l, qadr_l, _ = sim_link.resolve_slide_joint(env, finger_l)
         joint_r, qadr_r, _ = sim_link.resolve_slide_joint(env, finger_r)
         if joint_l is None or joint_r is None:
             _logger.error("手指上没有滑动关节——资产可能不是夹爪教具 gripper。请用 --default-scene。")
             raise SystemExit(1)
+        qadr_lift = -1
+        if i_lift is not None:
+            lifter = find_body(env, "lifter")
+            if lifter is not None:
+                _, qadr_lift, _ = sim_link.resolve_slide_joint(env, lifter)
+            if qadr_lift < 0:
+                i_lift = None  # 有执行器却没有升降关节——按旧资产处理
+        if i_lift is None:
+            _logger.warning(
+                "场景里的夹爪没有升降轴（旧版资产）——跳过幕 3 提起，只演三幕；"
+                "升级资产订阅并重启 OrcaLab 后可看第四幕"
+            )
         names = list(env.model.get_actuator_dict().keys())
         ctrlrange = np.asarray(env.model.get_actuator_ctrlrange())
         _logger.info(f"[铭牌] 执行器名  : {', '.join(names)}")
@@ -299,20 +387,46 @@ def main() -> int:
                 f" = {force:.1f} N/指——持续压着，松手前不会消失"
             )
 
-        # 幕 3 松开：回到开口位
+        # 幕 3 提起：保持夹紧，升降轴把手指连同方块吊离平台
+        unfinished_kept = None
+        if i_lift is not None:
+            lift_actual = run_lift(env, ctrl, i_lift, qadr_lift, LIFT_H, "幕 3 提起")
+            sag = LIFT_H - lift_actual
+            theory_sag = (LIFT_SELF_KG + OBJECT_MASS) * 9.81 / LIFT_KP
+            # 方块没掉的判据：手指仍压在物面（未走完行程保持）——若方块
+            # 掉了，手指会一路走到指令、未走完归零
+            c_l2, c_r2 = finger_strokes(env, finger_l, finger_r, qadr_l, qadr_r)
+            unfinished_kept = CLOSE_C - min(c_l2, c_r2)
+            held = unfinished_kept > 0.002
+            _logger.info(
+                f"[验证] 幕 3：升降实际 {lift_actual:.4f} m（指令 {LIFT_H} − 静差 {sag * 1000:.1f} mm；"
+                f"理论 mg/kp = {theory_sag * 1000:.1f} mm——27 课静差公式的负载版）"
+            )
+            _logger.info(
+                f"[验证] 幕 3：未走完行程保持 {unfinished_kept:.3f} m"
+                f"（夹持力仍 ≈ {KP * unfinished_kept:.1f} N/指）"
+                f"——{'✓ 方块被指箍摩擦吊在半空（2×夹持力×μ > mg）' if held else '✗ 手指走到指令——方块掉回了平台'}"
+            )
+
+        # 幕 4 松开：降回平台（若提起过）→ 两指回到开口位
+        if i_lift is not None:
+            lift_back = run_lift(env, ctrl, i_lift, qadr_lift, 0.0, "幕 4 松开（降回）")
+            _logger.info(f"[读数] 幕 4：降回 {lift_back:.4f} m（±0.002 {abs(lift_back) <= 0.002 and '✓' or '✗'}）")
         c_l, c_r = run_phase(
-            env, ctrl, i_left, i_right, finger_l, finger_r, qadr_l, qadr_r, RELEASE_C, "幕 3 松开"
+            env, ctrl, i_left, i_right, finger_l, finger_r, qadr_l, qadr_r, RELEASE_C, "幕 4 松开"
         )
         released = abs(c_l) <= 0.002 and abs(c_r) <= 0.002
         _logger.info(
-            f"[验证] 幕 3：行程回到 {c_l:.4f}/{c_r:.4f}（±0.002 {'✓' if released else '✗'}），"
-            f"开口 {gap_width(c_l, c_r) * 1000:.0f} mm 全开"
+            f"[验证] 幕 4：行程回到 {c_l:.4f}/{c_r:.4f}（±0.002 {'✓' if released else '✗'}），"
+            f"开口 {gap_width(c_l, c_r) * 1000:.0f} mm 全开，方块坐回平台"
         )
         _logger.info(
             "[解释] 幕 1 手指「走到指令」、幕 2 手指「停在物面」——位置伺服的两种命运，"
-            "分界线就是接触。27 课的静差（误差扛负载）在这里变成夹持力（误差即压紧）；"
-            "换不同宽度的物体重跑，同一指令会得到完全不同的停点与力——见小挑战。"
-            "阶段 8 的 45 课会把本课的「夹紧」装进完整的抓取流程。"
+            "分界线就是接触。27 课的静差（误差扛负载）在幕 2 变成夹持力（误差即压紧）、"
+            "在幕 3 又回到静差本身（升降轴扛着整组重量，误差 = mg/kp）；方块不掉，"
+            "靠的是指箍摩擦吊挂（夹持力 × 摩擦 > 重力）。换不同宽度/重量的物体重跑，"
+            "同一指令会得到不同的停点、力与吊挂命运——见小挑战。"
+            "阶段 8 的 45 课会把本课的「夹紧+提起」装进完整的抓取流程。"
         )
         return 0
     finally:

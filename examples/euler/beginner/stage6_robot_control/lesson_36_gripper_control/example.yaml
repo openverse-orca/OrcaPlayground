@@ -6,8 +6,8 @@ scene_mode: flexible
 prerequisites: [lesson_30_pd_control, lesson_35_arm_joint_motion]
 entry: python -m examples.euler.beginner.stage6_robot_control.lesson_36_gripper_control.run
 asset_packages: [OrcaPlaygroundAssets]
-expected_result: 三幕开合——近距 c=0.10：双指精确到位 ±0.002 m（水平滑轨无静差，对照 27 课摆的静差来源）；合拢 c=0.15：停在 ≈0.127（= 0.19−0.05−0.015 + 接触渗透），开口 96-100 mm（±5，50 Hz 控制周期下软接触渗透 1-2 mm）量出 cube_small 宽度，未走完 ≈0.023 → 夹持力 = kp×0.023 ≈ 2.3 N/指（27 课静差公式反用）；松开 c=0：行程归零、开口 350 mm 全开。接触是"走到指令"与"停在物面"的分界
-challenge: 换物体宽度——cube_small 换 box_blue 缩放到 0.18 m（OBJECT_SCALE=0.6）、EXPECTED_WIDTH 改 0.180，先预测三问：同指令 c=0.15 停在哪（几何 0.085，实测 0.087）、夹持力多大（几何 6.5 N/指，实测 6.3 N/指、约为窄物的 2.7 倍）、想温柔到 2.5 N 该给多少（c=0.11，实测 2.4 N/指、开口约 179 mm），写下预测运行对照——同一指令对不同宽度产生全然不同的停点与力
+expected_result: 四幕开合，分两级学——必学（幕 1/2，行程与接触）：近距 c=0.10 双指精确到位 ±0.002 m（水平滑轨无静差，对照 27 课摆的静差来源）；合拢 c=0.15 停在物面 c≈0.125（未走完 ≈0.025），开口 ≈99 mm（±5）量出 cube_small 宽度，夹持力 = kp×0.025 ≈ 2.5 N/指（实测 2.47，27 课静差公式反用）——接触是"走到指令"与"停在物面"的分界。深化选读（幕 3/4，摩擦吊挂/负载静差）：提起 lift=0.12 保持夹紧——方块被指箍摩擦吊在半空（未走完行程保持 ≈0.025），升降实际 ≈0.115 m（负载静差 5.2 mm ≈ 理论 mg/kp=(1.0+0.05)×9.81/2000 ≈ 5.1 mm）；松开 lift=0→c=0 降回平台、行程归零、开口 350 mm 全开，夹持力第一次干起活来
+challenge: 换物体宽度——把待夹物五项一起换（OBJECT_ASSET=BOX_BLUE、OBJECT_SCALE=0.6、OBJECT_Z=0.62、EXPECTED_WIDTH=0.180、OBJECT_MASS=0.29），先预测四问：同指令 c=0.15 停在哪（几何 0.19−0.09−0.015=0.085，实测 0.085，比窄物早停约 0.04 m）；夹持力多大（未走完 0.065 → 6.5 N/指、窄物的 2.6 倍，实测 6.5）；想温柔到 2.5 N 该给多少（c=0.11，实测约 2.4、开口仍量出约 180 mm）；宽物还提得起吗（深化选读：摩擦上限 2×6.5×μ vs 重力 ≈2.9 N——提得起但安全余量从 10 倍缩到 4 倍，提起幕静差变大 ≈6.3 mm、升降实测约 0.114 m）——同一指令对不同宽度产生全然不同的停点、力与吊挂命运；换宽物后幕 1 提示"提前停住"属正常（近距指令已越过物面）
 challenge_type: swap
 rebuild_scene: false
 tunable_params:
@@ -17,12 +17,30 @@ tunable_params:
   - name: CLOSE_C
     default: 0.15
     unit: 米（幕 2 合拢指令——决定夹持力）
-  - name: EXPECTED_WIDTH
-    default: 0.100
-    unit: 米（配方区待夹物宽度；换物体时同步改）
+  - name: OBJECT_ASSET
+    default: CUBE_SMALL
+    unit: 资产名（配方区待夹物；宽物挑战换 BOX_BLUE）
   - name: OBJECT_SCALE
     default: 1.0
-    unit: 倍（配方区待夹物缩放；宽物挑战用 box_blue × 0.6 = 0.18 m）
+    unit: 倍（待夹物缩放；宽物挑战 box_blue × 0.6 = 0.18 m）
+  - name: OBJECT_Z
+    default: 0.55
+    unit: 米（待夹物中心高度；顶面须低于顶梁底面 z=0.83）
+  - name: EXPECTED_WIDTH
+    default: 0.100
+    unit: 米（待夹物宽度；换物体时同步改，验证行据此对齐）
+  - name: OBJECT_MASS
+    default: 0.05
+    unit: 千克（待夹物质量；提起幕静差换算用，宽物 0.29）
+  - name: LIFT_H
+    default: 0.12
+    unit: 米（幕 3 提起目标高度）
+  - name: LIFT_KP
+    default: 2000.0
+    unit: N/m（升降伺服刚度；静差 = 总重×g/LIFT_KP，改小静差立现）
+  - name: LIFT_SELF_KG
+    default: 1.0
+    unit: 千克（升降动子自重：横梁 0.4 + 双指 0.6，铭牌）
   - name: --default-scene
     default: false
     unit: 布尔开关（自动摆夹爪 + 方块）

@@ -20,8 +20,7 @@ spawn 负责「把东西放进去」，环境负责「让时间流动」。
     3. 两种方式（默认配方 / 你的场景）都能完成
 
 链路状态：spawn 实体 ↔ EulerEnv 按名称发现与驱动已经 P0 实测通过
-（06 课探针日志 + 三段验证，归档于
-.trae_history/BeginnerLessonsSkeleton/99_实施记录.md）。
+（06 课探针日志 + 三段验证）。
 """
 
 from __future__ import annotations
@@ -47,7 +46,7 @@ from examples.euler.beginner._common import sim_link
 
 _logger = get_orca_logger()
 
-# 场景无关设计（FR-A08）：本课通过关键词发现方块，不硬编码位置
+# 场景无关设计：本课通过关键词发现方块，不硬编码位置
 _BLOCK_KEYWORD = "cube"  # 关键词对齐资产内部名（cube_small_usda → ..._cube_small），与实例名前缀无关
 
 # 默认配方：小方块抬到 2 米，下落约 0.64s（t=√(2h/g)），观察窗口更长

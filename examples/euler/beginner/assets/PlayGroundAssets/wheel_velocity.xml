@@ -2,50 +2,92 @@
   <!-- 速度伺服轮教具（阶段 5 课 28）：竖立圆盘绕自身轴 + 速度执行器。
 
   本文件是教学资产包的源资产，经资产包导入后由课程经
-  _common/assets.py 的 WHEEL_VEL 常量引用（常量待上架后启用）。
+  _common/assets.py 的 WHEEL_VEL 常量引用（已上架正式包）。
 
   结构：轮面竖立（轴向沿 y，正对视口可见转动），黄色辐条让旋转
   肉眼可辨。圆盘 m=2 kg、r=0.3 m → I = ½mr² = 0.09 kg·m²。
-  静态轮毂(mount)为两段短轴，夹在轮盘两侧作视觉支撑。
+  静态轮毂(mount)：两段轴头（轮轴）+ **双侧支架托起**——轴承座带
+  D32 孔咬住轴头、立柱落地（视口实测：光秃秃两段短轴悬在半空很
+  诡异；再实测「高支架像机器人」——刻意做矮，轴心仅 0.4 m，轮盘
+  在视觉上压倒支架，观感是「器材底座」而非「腿」）。支架纯视觉
+  （mass=0、无碰撞）、近黑；轮底离地 0.1 m，28 课「纯旋转、无地面
+  接触」的教学意图不变。
 
   碰撞设计（实测踩坑）：MuJoCo 的父子碰撞过滤对 world 例外——无关节的
   mount 被焊接(world)到 world 后，mount 与轮体的碰撞是激活的。利用旋转
   不变轴保安全：绕 y 旋转不改变 y 坐标，轮毂改两段短轴（|y| ∈
   [0.055, 0.089]），轮盘 |y| ≤ 0.05、辐条 ≤ 0.052 → 永久 3 mm 间隙，
   轮子任意转速、正反转都不相碰（一体长轴穿轮心会全程产生对称接触力）。
+  支架在 |y| ≥ 0.092（盘缘 0.05 之外 42 mm）且不设碰撞体——任意转速不相碰。
 
   伺服参数（电机铭牌）：
     velocity 执行器 kv=0.1 → 时间常数 τ_v = I/kv = 0.9 s
     （刻意取小 kv，让「爬升→保持」过程在视口看得见）
     ctrl 单位 = 目标转速（rad/s），限幅 ±10；正反转对称。
 
-  spawn 摆放：mount 原点 = 轮轴心，pos 的 z = 轴心高度（如 0.8 m），
-  轮面朝向视口（+y 为轴向）。
+  spawn 摆放：mount 原点 = 轮轴心，pos 的 z = 轴心高度（如 0.4 m），
+  轮面朝向视口（+y 为轴向）。支架脚板底面在原点下 0.39 m——spawn
+  0.4 m 时脚板正好坐实地面（地板顶 0.01）。
+
+  视觉网格化（视口实测踩坑）：OrcaLab 对 MJCF cylinder 基本体只按 12 段
+  镶嵌显示（MjcfImporter.cpp CreateCylinderUsdMesh(12, 12)），D600 的
+  轮盘会显成 12 边形。视觉由 wheel_velocity/ 的四件网格接管（盘/
+  辐条/轴头/支架，build_wheel.py 生成，64 段 + 平滑法线），物理基本体转
+  隐形（group=3 只管显示分组）——尺寸/质量/碰撞逐项不动，I = ½mr²
+  = 0.09 与 28 课时间常数铭牌不受影响。配色顺带按视口洗白 ×0.5 校色
+  （盘 0.50 系灰→0.25、轴头 0.40 系灰→0.20；辐条黄保持）。
 
   课程用法：
     28 课 velocity_control：发目标转速（如 3 rad/s），观察爬升与保持；
     挑战 predict：反转过程时间对称吗（无重力偏置 → 对称）。
   -->
 
-  <compiler angle="radian"/>
+  <compiler angle="radian" meshdir="wheel_velocity"/>
   <default>
     <joint type="hinge" damping="0"/>
   </default>
+
+  <asset>
+    <!-- 配色（视口洗白 ×0.5 校色，同 car_diff 惯例）；辐条黄保持高饱和。
+         支架近黑（同 car_dark/grip_dark 结构件惯例）——灰金属支架会被
+         读成「机器人腿」（盘=头、黄条=眼带），近黑压住拟人观感、
+         更像器材底座 -->
+    <material name="wheel_disc" rgba="0.25 0.25 0.28 1"/>
+    <material name="wheel_accent" rgba="0.95 0.80 0.10 1"/>
+    <material name="wheel_axle" rgba="0.20 0.20 0.22 1"/>
+    <material name="wheel_dark" rgba="0.05 0.05 0.06 1"/>
+    <!-- 视觉网格（wheel_velocity/build_wheel.py 生成，原点 = 轮轴心、轴向沿 y） -->
+    <mesh name="wheel_disc" file="wheel_disc.obj"/>
+    <mesh name="wheel_spoke" file="wheel_spoke.obj"/>
+    <mesh name="wheel_axle" file="wheel_axle.obj"/>
+    <mesh name="wheel_stand" file="wheel_stand.obj"/>
+  </asset>
 
   <worldbody>
     <!-- 静态轮毂：两段灰色短轴（无关节 → spawn 后固定不动），轴向沿 y，
          夹住轮盘两侧但不穿轮心 -->
     <body name="mount">
-      <geom name="axle_left" type="cylinder" size="0.015 0.017" pos="0 0.072 0" euler="1.5708 0 0" rgba="0.40 0.40 0.44 1"/>
-      <geom name="axle_right" type="cylinder" size="0.015 0.017" pos="0 -0.072 0" euler="1.5708 0 0" rgba="0.40 0.40 0.44 1"/>
+      <!-- 物理轴头：隐形（group=3），位置/碰撞不动；显示交给网格 -->
+      <geom name="axle_left" type="cylinder" size="0.015 0.017" pos="0 0.072 0" euler="1.5708 0 0" group="3" rgba="0.20 0.20 0.22 1"/>
+      <geom name="axle_right" type="cylinder" size="0.015 0.017" pos="0 -0.072 0" euler="1.5708 0 0" group="3" rgba="0.20 0.20 0.22 1"/>
+      <geom name="axle_left_visual" type="mesh" mesh="wheel_axle" material="wheel_axle" pos="0 0.072 0" mass="0" contype="0" conaffinity="0" group="1"/>
+      <geom name="axle_right_visual" type="mesh" mesh="wheel_axle" material="wheel_axle" pos="0 -0.072 0" mass="0" contype="0" conaffinity="0" group="1"/>
+      <!-- 双侧支架：轴承座 D32 孔咬住轴头、立柱落地（纯视觉、无碰撞）。
+           原点 = 轴承孔中心 → pos 的 y = ±0.105；轴头外端 0.089 与轴承
+           座的穿装重叠是镜像固定的装配关系，非动态穿模 -->
+      <geom name="stand_left_visual" type="mesh" mesh="wheel_stand" material="wheel_dark" pos="0 -0.105 0" mass="0" contype="0" conaffinity="0" group="1"/>
+      <geom name="stand_right_visual" type="mesh" mesh="wheel_stand" material="wheel_dark" pos="0 0.105 0" mass="0" contype="0" conaffinity="0" group="1"/>
 
-      <!-- 轮体：绕 y 轴自旋；圆盘轴向经欧拉旋到 y（MuJoCo 圆柱默认沿 z） -->
+      <!-- 轮体：绕 y 轴自旋；物理圆盘经欧拉旋到 y（MuJoCo 圆柱默认沿 z），
+           网格本身已按轴沿 y 建模（免欧拉） -->
       <body name="wheel">
         <joint name="spin" axis="0 1 0"/>
-        <!-- 轮盘：深灰，质量 2 kg -->
-        <geom name="disc" type="cylinder" size="0.3 0.05" euler="1.5708 0 0" mass="2" rgba="0.50 0.50 0.55 1"/>
-        <!-- 辐条：黄色横杆（mass=0），略凸出轮面使旋转可见 -->
-        <geom name="spoke" type="box" size="0.28 0.052 0.02" pos="0 0 0" mass="0" rgba="0.95 0.80 0.10 1"/>
+        <!-- 物理轮盘：质量 2 kg → I = ½mr² = 0.09 kg·m²（28 课铭牌），隐形 -->
+        <geom name="disc" type="cylinder" size="0.3 0.05" euler="1.5708 0 0" mass="2" group="3" rgba="0.25 0.25 0.28 1"/>
+        <!-- 物理辐条：mass=0，凸出轮面 2 mm/侧使旋转可见，隐形 -->
+        <geom name="spoke" type="box" size="0.28 0.052 0.02" pos="0 0 0" mass="0" group="3" rgba="0.95 0.80 0.10 1"/>
+        <geom name="disc_visual" type="mesh" mesh="wheel_disc" material="wheel_disc" mass="0" contype="0" conaffinity="0" group="1"/>
+        <geom name="spoke_visual" type="mesh" mesh="wheel_spoke" material="wheel_accent" mass="0" contype="0" conaffinity="0" group="1"/>
       </body>
     </body>
   </worldbody>

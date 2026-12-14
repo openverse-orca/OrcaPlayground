@@ -40,11 +40,13 @@
   (0.13, 0, 1.74)），所以课程里的拍照位置和对照数字基本不变；画面
   的区别是：最下方不再露出机器人的两只手。
 
-  相机的朝向写法（沿用 h1.xml 的标定结论，见 ASSETS.md「相机载体」）：
-  相机的 quat 按导入器的读取方式标定，不是 MuJoCo 标准写法；标记点
-  camera_head_frame 与相机同位置、同朝向，按 MuJoCo 标准写法（w x y z，
-  x 向右、y 向上、z 向后）记录朝向，课程用 _common/camera_link.py 的
-  camera_pose 读取相机的位置和视线方向。 -->
+  相机的朝向写法（2026-12-14 云端重标定，见 ASSETS.md「相机载体」）：
+  相机与标记点 camera_head_frame 同位置、同朝向，quat 均为 MuJoCo 标准
+  写法（w x y z；相机局部系 x 向右、y 向上、z 向后），朝 +x、俯视 30°；
+  课程用 _common/camera_link.py 的 camera_pose 读取相机的位置和视线方向。
+  此前相机 quat 按旧版本地导入器的非标读法（x y z w）标定，云端上架后
+  实测画面 180° 翻转，故改为标准写法。注意：
+  旧版本地导入器仍按 x y z w 读取——用它重新导入本文件，相机朝向会错。 -->
 
   <compiler angle="radian" meshdir="camera_stand"/>
 
@@ -83,8 +85,10 @@
             material="stand_red" contype="0" conaffinity="0"/>
       <!-- 位姿标记点：与相机同位置、同朝向（MuJoCo 标准写法 w x y z） -->
       <site name="camera_head_frame" pos="0.14 0 1.74" quat="0.612372 0.353553 -0.353553 -0.612372"/>
-      <!-- 相机：quat 按导入器的读取方式标定，对应朝 +x、俯视 30° -->
-      <camera name="camera_head" pos="0.14 0 1.74" quat="-0.183013 0.183013 -0.683013 0.683013" fovy="90"/>
+      <!-- 相机：MuJoCo 标准写法（w x y z），与标记点同值——朝 +x、俯视 30°。
+           旧值 -0.183013 0.183013 -0.683013 0.683013 按旧导入器 x y z w
+           读法标定，云端解析为翻转画面，2026-12-14 废弃 -->
+      <camera name="camera_head" pos="0.14 0 1.74" quat="0.612372 0.353553 -0.353553 -0.612372" fovy="90"/>
     </body>
   </worldbody>
 </mujoco>

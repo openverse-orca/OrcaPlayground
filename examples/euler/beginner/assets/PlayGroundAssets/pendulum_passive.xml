@@ -2,7 +2,7 @@
   <!-- 被动摆教具（阶段 5 课 25/26）：单摆杆 + 视觉摆锤，无执行器。
 
   本文件是教学资产包的源资产，经资产包导入后由课程经
-  _common/assets.py 的 PENDULUM 常量引用（常量待上架后启用）。
+  _common/assets.py 的 PENDULUM 常量引用（已上架正式包）。
 
   结构：铰链轴沿 y（摆杆在 x-z 平面内摆动），杆长 1 m、质量 1 kg
   全部挂在杆上（摆锤 mass=0 仅作视觉配重）→ I = mL²/3 ≈ 0.333 kg·m²。
@@ -24,10 +24,18 @@
     无执行器是刻意设计——与 27 课起的执行器驱动形成「手掰 vs 电动机」对照。
   -->
 
-  <compiler angle="radian"/>
+  <compiler angle="radian" meshdir="pendulum"/>
   <default>
     <joint type="hinge" damping="0"/>
   </default>
+
+  <asset>
+    <!-- 摆锤视觉网格（pendulum/build_bob.py 生成，原点 = 球心）：OrcaLab 对
+         MJCF sphere 只按 12×12 段镶嵌显示（MjcfImporter.cpp），D160 的摆锤
+         轮廓棱面可见——视觉由此接管，物理球转隐形 group=3（只管显示分组），
+         质量 0（视觉配重）与 I = mL²/3 铭牌不动 -->
+    <mesh name="bob" file="bob.obj"/>
+  </asset>
 
   <worldbody>
     <!-- 静态支点夹板：灰色双板（无关节 → spawn 后固定不动），从 ±y 两侧
@@ -41,8 +49,10 @@
         <joint name="hinge" axis="0 1 0"/>
         <!-- 摆杆：白色，质量 1 kg，顶端被支点夹板从两侧夹住（杆顶面中心 = 铰链轴心） -->
         <geom name="rod" type="box" size="0.025 0.025 0.5" pos="0 0 -0.5" mass="1" rgba="0.92 0.92 0.90 1"/>
-        <!-- 摆锤：蓝色球，视觉配重（mass=0） -->
-        <geom name="bob" type="sphere" size="0.08" pos="0 0 -1.0" mass="0" rgba="0.25 0.45 0.85 1"/>
+        <!-- 摆锤：蓝色球，视觉配重（mass=0）。物理球隐形（group=3），
+             显示交给同尺寸网格（12×12 棱面踩坑见 asset 注释） -->
+        <geom name="bob" type="sphere" size="0.08" pos="0 0 -1.0" mass="0" group="3" rgba="0.25 0.45 0.85 1"/>
+        <geom name="bob_visual" type="mesh" mesh="bob" pos="0 0 -1.0" rgba="0.25 0.45 0.85 1" mass="0" contype="0" conaffinity="0" group="1"/>
         <site name="tip" pos="0 0 -1.0"/>
       </body>
     </body>

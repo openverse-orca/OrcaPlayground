@@ -1,24 +1,24 @@
 # 配套资产包介绍（新手实例库配套资产 / OrcaPlaygroundAssets）
 
-新手课程（01–30）使用的全部教具与机器人来自同一个配套资产包 **新手实例库配套资产**（英文名 OrcaPlaygroundAssets，下文简称 OrcaPlaygroundAssets）。本文介绍包里有什么、课程用了什么、还有哪些资产可供后续课程或自组场景时浏览查阅。
+新手课程（01–42）使用的全部教具与机器人来自同一个配套资产包 **新手实例库配套资产**（英文名 OrcaPlaygroundAssets，下文简称 OrcaPlaygroundAssets）。本文介绍包里有什么、课程用了什么、还有哪些资产可供后续课程或自组场景时浏览查阅。
 
 - 资产平台：https://simassets.orca3d.cn/
 - 订阅方式：见 [01 课 README](../../examples/euler/beginner/stage1_scene_basics/lesson_01_hello_world/README.md)（订阅后需重启 OrcaLab 才生效）
-- 课程侧引用：[assets.py](../../examples/euler/beginner/_common/assets.py) 单一事实源——已切换为正式资产包云端路径（`assets/e071469a36d3c8aa/default_project/prefabs`），全部课程经此一处引用教具
+- 课程侧引用：[assets.py](../../examples/euler/beginner/_common/assets.py) 单一事实源——正式资产包云端路径（`assets/e071469a36d3c8aa/default_project/prefabs`），全部课程经此一处引用教具
 
 ## 包内容总览
 
 | 分类 | 数量 | 资源类型 | 与已发布课程的关系 |
 |---|---|---|---|
-| 教学教具 | 18 个 MJCF | 物理（刚体/关节/执行器） | 01–30 课在用；car_diff/gripper 供 33/36 课起阶段 6 分支 |
+| 教学教具 | 18 个 MJCF | 物理（刚体/关节/执行器） | 01–42 课在用 |
 | 机器人模型 | 8 个机型族 | 物理（MJCF/URDF + 网格） | ⚠ 超纲储备（见下） |
 | 场景物件 | 3 件 | 美术（usdc/obj 网格）+ 物理（xml） | 储备，当前未引用 |
 | 地形 | legged_gym 系列 | 物理（MJCF） | 储备，面向足式主题 |
 | 纹理 | 8 套 2K PBR | 美术 | 教具共用贴图源 |
 
-> 约定（REQUIREMENTS FR-A06）：只有视觉网格、没有刚体/碰撞配置的资产不得用于物理课程——选资产做物理实验前先确认它带物理定义。
+> 约定：只有视觉网格、没有刚体/碰撞配置的资产不得用于物理课程——选资产做物理实验前先确认它带物理定义。
 
-## 教学教具（01–30 课在用）
+## 教学教具（01–42 课在用）
 
 | 教具 | 说明 | 使用课程 |
 |---|---|---|
@@ -59,10 +59,8 @@
 
 - **安装位置**：`camera_head` 在支架的横臂上，支架位于原点、朝 +x 时相机
   离地 1.74 m、朝前下方俯视 30°，画面正立，左下角露出支架落在地面上的影子
-- **朝向写法**：`<camera>` 的 `quat` 按导入器的实际读取方式标定，**不是 MuJoCo 标准写法**（2026-12-10 实测：导入器只读取相机的 `quat` 属性，`xyaxes`、`zaxis`、`axisangle` 均被忽略；四个数按 x y z w 的顺序写入旋转矩阵；引擎把矩阵的行依次当作画面的右、前、上方向）。所以 `quat="-0.183013 0.183013 -0.683013 0.683013"` 对应俯视 30°，不要按 MuJoCo 的 w x y z 语义去改它
 - **位姿标记点**：相机自身没有位姿查询接口，所以在同一位置放了同朝向的标记点 `camera_head_frame`（标准 w x y z 写法，x 向右、y 向上、z 向后），课程用 `_common/camera_link.py` 的 `camera_pose` 读取相机位置和视线方向
-- **课程适配**：深度流读出的是沿相机视线方向的距离，须经 `depth_meters` 换算成米（含灰度范围还原）；约 0.78 m 以内读不出，读数按档位跳变（1.2 m 附近一档约 0.06 m、2 m 附近约 0.09 m）
-- **上架（待用户上传）**：源文件是仓库里的 `camera_stand.xml`，尚未上架。上架前课程经 `_common/assets.py` 的 `CAMERA_STAND` 使用 **OrcaLab 本地导入**的资产（路径 `assets/345a60e1cced/prefabs/camera_stand_usda`，与 car_diff/gripper 的过渡期做法相同）。上传资产由用户完成，顺序是「本地导入自测 → 提交代码 → 用户上传」；上架并同步后把 `CAMERA_STAND` 切回 `f"{_PREFIX}/camera_stand_usda"`
+- **课程适配**：深度流读出的是沿相机视线方向的距离，须经 38 课课内的 `depth_meters`（灰度范围还原 + `_common/camera_link.py` 的 `gray_to_depth`）换算成米；约 0.78 m 以内读不出，读数按档位跳变（1.2 m 附近一档约 0.06 m、2 m 附近约 0.09 m）
 - **H1 上的相机**：`h1.xml` 源文件里加的相机和标记点仍然保留（课程已不再引用）。这份改动尚未上架，是否随包发布待定
 
 ## 机器人模型（⚠ 超出已发布课程范围）
@@ -90,5 +88,4 @@
 
 ## 维护提醒
 
-- 教具 XML 源在 OrcaPlayground 仓库 `examples/euler/beginner/assets/PlayGroundAssets/`（课程运行时单一事实源）；包制作源在本机 `OrcaPlaygroundAssets/` 目录——修改教具后需双侧同步、上架新版本并同步订阅端（重启 OrcaLab）
-- robots/ 各模型的"超纲"标注是快照：阶段 6 开课后需更新本文使用状态
+- 教具 XML 源在 OrcaPlayground 仓库 `examples/euler/beginner/assets/PlayGroundAssets/`（课程运行时单一事实源）；包制作源在仓库外的 `OrcaPlaygroundAssets/` 打包目录——修改教具后需双侧同步、上架新版本并同步订阅端（重启 OrcaLab）

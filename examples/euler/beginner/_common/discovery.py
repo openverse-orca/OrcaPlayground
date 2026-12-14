@@ -1,12 +1,11 @@
-"""名称发现助手 — 层 3 课「场景无关设计」的基础（FR-A08）。
+"""名称发现助手 — 层 3 课「场景无关设计」的基础。
 
 层 3 课不硬编码物体位置，通过名称关键词发现用户拖入 / 自 spawn
 的物体。发现失败的提示由各课给出（含 --default-scene 兜底指引）。
 
 实现依据：OrcaGymEulerEnv 在线模式连接后，model.get_body_names()
 返回当前 Studio 场景的全部 body 名（dev 分支 scene_scanner 探针
-同款机制）。P0 三段实测（spawn/发现/驱动）已归档：
-.trae_history/BeginnerLessonsSkeleton/99_实施记录.md。
+同款机制）。
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ _logger = get_orca_logger()
 
 # publish 后引擎重建场景、初始化 MuJoCo 需要时间，探针立即连接会报
 # "MuJoCo has not been initialized"——带退避重试（引擎报错本身提示
-# "Try again later"），风格同 scene_recipe 的 FR-N06 重试
+# "Try again later"），风格同 scene_recipe 的退避重试
 _PROBE_ATTEMPTS = 5
 _PROBE_BACKOFF_S = 2.0
 

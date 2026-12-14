@@ -8,10 +8,8 @@
 1 m** 再拍，读数变成约 2.3 m（实测 2.33 m），深度图里方块的轮廓变小、变暗。
 
 ## 准备
-方块在 OrcaPlaygroundAssets 包里。相机支架 **camera_stand** 还没有上架，
-上架前课程使用 **OrcaLab 本地导入**的资产：在 OrcaLab 里导入仓库中的
-`examples/euler/beginner/assets/PlayGroundAssets/camera_stand.xml` 即可。相机
-`camera_head` 装在支架上，离地 1.74 m，朝前下方俯视 30°。
+方块和相机支架 **camera_stand** 都在 OrcaPlaygroundAssets 包里。
+相机 `camera_head` 装在支架上，离地 1.74 m，朝前下方俯视 30°。
 深度图需要 `av`、`pillow` 库（安装 orca_gym 的 `sensors` 扩展即带）。
 
 ## 运行
@@ -23,11 +21,13 @@ python -m examples.euler.beginner.stage7_perception.lesson_38_capture_depth.run 
 `--output <目录>` 改到别处。打开彩色图和深度图对照看。
 
 ## 关键代码
-取深度图和取彩色图是同一次拍照，多要一路数据；灰度图再换算成米：
+取深度图和取彩色图是同一次拍照，多要一路数据；灰度图换算成米分两步
+（都写在本课 run.py 里）：
 ```python
 camera = CameraLink(env, "camera_head", capture_depth=True)
 images = camera.capture(ctrl)                    # 彩色图和深度图
-depth_m = camera.depth_meters(images["depth"])   # 每个像素的深度（米）
+restored = gray * 219 / 255 + 16    # 第一步：还原被拉伸的灰度（0-255 → 16-235）
+depth_m = camera.gray_to_depth(restored)   # 第二步：SDK 按量程换算成米
 target_depth = float(np.median(depth_m[target_pixels]))
 ```
 - **深度图的每个像素是一个距离**：单位是米，数值是「沿相机视线方向量出
@@ -39,8 +39,12 @@ target_depth = float(np.median(depth_m[target_pixels]))
 - **按位置算对照值**：相机的位置和视线方向由 `camera_pose` 查出（读的是
   模型里与相机同位置、同朝向的标记点 `camera_head_frame`）。把「相机 →
   目标」的位置差投影到视线方向上，得到和深度同一种量法的结果
-- **深度图要换算**：相机传来的是 8 位灰度图，相机助手
-  `depth_meters` 负责还原并换算成米
+- **深度图要换算**：相机传来的是 8 位灰度图，换算成米分两步——
+  ① 还原：引擎按 0-255 写入灰度，接收端解码时按 16-235 的范围拉伸了
+  画面，要逆着还原（读数 × 219/255 + 16）；不还原的话深度整体偏低
+  0.1-1.1 m。② 换算：SDK 按量程把还原后的灰度换成米。还原这一步
+  就写在本课 run.py 的 `depth_meters()` 里——「传感器会骗人」的又一个
+  例子：不只要读数，还要知道读数是怎么来的
 - **相机装在支架上**：支架是静态的，不会动，也不会倒。相机离地 1.74 m，
   朝前下方俯视 30°；两次拍照都安排在方块落稳之后
 
@@ -95,7 +99,8 @@ target_depth = float(np.median(depth_m[target_pixels]))
 | 深度图整体偏暗、看不清层次 | 把配方区 `VIEW_FAR_M` 改小，压缩显示范围 |
 | 目标离相机不到约 0.8 m 时读数停在 0.75 m 左右 | 正常：当前版本的深度解码在近距离有截断，小于约 0.78 m 的像素都读作约 0.75 m（见「解释结果」）。把目标放远一点 |
 | 日志出现「彩色帧没有取到」或「深度帧没有取到」 | 这一帧被跳过或解码失败，重跑即可 |
-| 提示「本课需要相机支架（camera_stand，自带 camera_head 相机）和一个 cube_small 小方块」 | 场景里缺相机或小方块——在 OrcaLab 里本地导入 `camera_stand.xml`，再拖入相机支架和小方块，或加 --default-scene |
+| 帧一直取不到、日志反复出现「5 秒内没有到达」 | 仿真没在运行——引擎需要仿真处于运行状态才输出图像（推流端口也不开），在 OrcaLab 里启动仿真（或先跑任意一课）后重跑本课 |
+| 提示「本课需要相机支架（camera_stand，自带 camera_head 相机）和一个 cube_small 小方块」 | 场景里缺相机或小方块——拖入相机支架和小方块，或加 --default-scene |
 | 按位置算的距离和实测记录对不上，或画面朝向不对 | 相机支架被移动或旋转过。让支架回到原点、朝向不变（拖入后不改位置和旋转），或加 --default-scene |
 | 想用自己的场景 | 去掉 --default-scene 直接运行：课程使用 OrcaLab 当前场景，量的是场景里的 cube_small，挪动时它和场景里的 box_blue 一起沿 x 轴移动 |
 

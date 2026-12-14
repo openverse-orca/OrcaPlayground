@@ -51,14 +51,10 @@ from examples.euler.beginner._common.scene_recipe import (
     setup_console_logging,
     spawn_recipe,
 )
+from examples.euler.beginner._common import arm
 from examples.euler.beginner._common import sim_link
 
 _logger = get_orca_logger()
-
-_ARM_KEYWORD = "arm_base"  # 积木臂底座 body（arm_1_arm_base / 自拖实例均含）
-_BALL_KEYWORD = "sphere"  # 球资产内部名（..._sphere）
-
-_TABLE_TOP = 0.75  # 桌面顶高（table_usda 约定）
 
 # ======================= 配方区（改这里） =======================
 # 臂推幕：肩关节扫掠角速度（度/秒）与总角度（度）。刻意用慢档
@@ -66,8 +62,6 @@ _TABLE_TOP = 0.75  # 桌面顶高（table_usda 约定）
 # 根本看不清）——慢档全程 9s，球被梁面一路推着走，过程完整可见
 SWEEP_RATE: float = 10.0
 SWEEP_ANGLE: float = 90.0
-# 推球头中心距转轴半径（block_arm 约定）——梁端线速度 ω·r 的 r
-_TIP_RADIUS: float = 0.385
 # 球的方位：45° 方位、半径 0.30m——接触点落在梁**中部**平面段，
 # 球被梁面持续推行（半径 >0.36 时接触点滑进梁端推球头，球被一击
 # 弹飞，速度虚高且过程一闪而过——19 课同款踩坑）
@@ -103,10 +97,10 @@ def build_default_recipe() -> list[ActorSpec]:
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
         ActorSpec(name="table_1", asset_path=TABLE, position=(0.0, 0.0, 0.0)),
-        ActorSpec(name="arm_1", asset_path=BLOCK_ARM, position=(0.0, 0.0, _TABLE_TOP)),
+        ActorSpec(name="arm_1", asset_path=BLOCK_ARM, position=(0.0, 0.0, arm.TABLE_TOP)),
         ActorSpec(
             name="ball_1", asset_path=BALL,
-            position=(ball_xy[0], ball_xy[1], _TABLE_TOP + 0.15),
+            position=(ball_xy[0], ball_xy[1], arm.TABLE_TOP + 0.15),
         ),
     ]
 
@@ -126,17 +120,15 @@ def run_arm_push(env: OrcaGymEulerEnv, arm_base_name: str, ball: str) -> float:
     前臂不断「让劲」，推球变蹭球。接触判定用累计位移——球被梁面
     低速推行时单拍位移仅 ~1.3mm，单拍阈值整场漏检。
     """
-    shoulder_name = arm_base_name.replace("arm_base", "shoulder")
-    joint_name, qadr, vadr = sim_link.resolve_hinge_joint(env, shoulder_name)
+    (joint_name, qadr, vadr), (elbow_joint, e_qadr, e_vadr) = arm.resolve_arm_joints(env, arm_base_name)
     if joint_name is None:
         _logger.error(
-            f"未在 {shoulder_name} 上找到铰链关节——资产可能不是积木臂。"
+            f"未在 {arm_base_name.replace(arm.ARM_KEYWORD, 'shoulder')} 上找到铰链关节——资产可能不是积木臂。"
             f"请用 --default-scene 运行默认配方。"
         )
         raise SystemExit(1)
     # 肘关节钳定（防被动肘被反作用力踢弯）：解析失败则不钳（自有臂可能无肘）
-    elbow_name = arm_base_name.replace("arm_base", "elbow")
-    elbow_joint, e_qadr, e_vadr = sim_link.resolve_hinge_joint(env, elbow_name)
+    elbow_name = arm_base_name.replace(arm.ARM_KEYWORD, "elbow")
     if elbow_joint is not None:
         _logger.info(f"[幕 1] {elbow_joint} 钳定 0°——肘不锁会被球反踢弯，推球变蹭球")
 
@@ -144,7 +136,7 @@ def run_arm_push(env: OrcaGymEulerEnv, arm_base_name: str, ball: str) -> float:
     total_rad = np.deg2rad(SWEEP_ANGLE)
     n_frames = int(round(total_rad / rate_rad / env.dt))
     # 理论参考：梁端线速度（接触点在梁中部，球速略低于此值）
-    tip_speed = rate_rad * _TIP_RADIUS
+    tip_speed = rate_rad * arm.TIP_RADIUS
     _logger.info(
         f"[幕 1·臂推] 肩扫掠 {SWEEP_ANGLE}° @ {SWEEP_RATE}°/s（全程 "
         f"{SWEEP_ANGLE / SWEEP_RATE:.0f}s）——梁端线速度 ω·r = {tip_speed:.2f} m/s"
@@ -175,7 +167,7 @@ def run_arm_push(env: OrcaGymEulerEnv, arm_base_name: str, ball: str) -> float:
         sim_link.pace(t, wall_start)
 
         xy = sim_link.read_xy(env, ball)
-        if contact_xy is None and float(np.linalg.norm(xy - xy0)) > _CONTACT_TRAVEL_M:
+        if contact_xy is None and sim_link.travelled(env, ball, xy0) > _CONTACT_TRAVEL_M:
             contact_xy = xy.copy()
             contact_frame = frame
             _logger.info(f"[幕 1] 球在 t={t:.2f}s 被撞（扫掠角 ≈ {np.rad2deg(rate_rad * t):.0f}°）——之后被梁一路推着走")
@@ -185,7 +177,7 @@ def run_arm_push(env: OrcaGymEulerEnv, arm_base_name: str, ball: str) -> float:
     if contact_xy is None:
         _logger.warning("[幕 1] 臂没碰到球——检查球是否在扫掠弧线上（45° 方位）")
         return 0.0
-    travel = float(np.linalg.norm(sim_link.read_xy(env, ball) - xy0))
+    travel = sim_link.travelled(env, ball, xy0)
     _logger.info(
         f"[幕 1·结果] 球被推 {travel:.2f} m，全程速度 {speed:.2f} m/s"
         f"（梁端线速度 ω·r≈{tip_speed:.2f}，接触点在梁中部、球速略低）"
@@ -277,8 +269,8 @@ def main() -> int:
 
     env = sim_link.connect_simulation_env(args.addr)
     # 检索策略：默认配方模式精确命中自己 spawn 的实例；自摆场景退回关键字
-    arm_base = find_body(env, "arm_1" if args.default_scene else _ARM_KEYWORD)
-    balls = [n for n in env.model.get_body_names() if _BALL_KEYWORD in n.lower()]
+    arm_base = find_body(env, "arm_1" if args.default_scene else arm.ARM_KEYWORD)
+    balls = [n for n in env.model.get_body_names() if arm.BALL_KEYWORD in n.lower()]
     if arm_base is None or not balls:
         _logger.error(
             "未找到积木臂（body 名含 arm_base）或球。"

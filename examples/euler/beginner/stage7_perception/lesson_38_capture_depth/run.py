@@ -8,6 +8,13 @@
     彩色图里每个像素是「什么颜色」，深度图里每个像素是「离相机多远」。
     深度的单位是米；没有拍到东西的像素（比如天空）读数是量程上限。
 
+    深度换算分两步（本课核心，写在下方 depth_meters() 里）：
+    ① 还原灰度——引擎按 0-255 写入深度灰度，接收端解码时却按
+      16-235 的范围做了拉伸，先逆着还原：真实灰度 = 读数×219/255+16
+      （实测：不还原深度整体偏低 0.12-1.13 m）
+    ② 换算成米——SDK 按量程把还原后的灰度换成米
+      （camera_link.gray_to_depth，链路杂务）
+
     三幕演出：
     幕 1 深度图——拍一张彩色图和一张深度图，把深度图存成灰度图
         （近处亮、远处暗），对照两张图里的方块轮廓
@@ -93,6 +100,22 @@ def build_default_recipe() -> list[ActorSpec]:
     ]
 
 
+# 深度换算第一步（本课核心知识）：接收端把引擎 0-255 的深度灰度按 16-235
+# 的范围做了拉伸，先逆着还原回去。不还原的话深度整体偏低（实测 0.86-4.22 m
+# 的已知样本偏低 0.12-1.13 m）；还原后误差 -0.09 ~ +0.04 m
+GRAY_SCALE = 219.0 / 255.0  # 拉伸的比例：灰度范围 235-16 = 219
+GRAY_OFFSET = 16.0  # 拉伸的起点
+
+
+def depth_meters(camera: CameraLink, depth_image: np.ndarray) -> np.ndarray:
+    """把深度灰度图换算成米：先还原被拉伸的灰度，再交给 SDK 换算（两步都是本课知识点）。"""
+    gray = np.asarray(depth_image)
+    if gray.ndim == 3:
+        gray = gray[..., 0]
+    restored = np.clip(gray.astype(np.float64) * GRAY_SCALE + GRAY_OFFSET, 0.0, 255.0).astype(np.uint8)
+    return camera.gray_to_depth(restored)
+
+
 def erode(mask: np.ndarray, radius: int = 3) -> np.ndarray:
     """把 True 的区域向内收缩 radius 个像素，去掉目标边缘混入的背景像素。"""
     core = mask.copy()
@@ -139,7 +162,7 @@ def move_targets(env: OrcaGymEulerEnv, bodies: list[str], shift_x: float) -> Non
     for body in bodies:
         joint, qadr = sim_link.resolve_free_joint(env, body)
         qpos[qadr] += shift_x
-        dof = sim_link.free_joint_dof_address(env, joint)
+        dof = env.jnt_dofadr(joint)  # dof 地址查 MuJoCo 官方表（与 18 课同款公共 API）
         qvel[dof : dof + 6] = 0.0
     env.set_joint_qpos(qpos)
     env.set_joint_qvel(qvel)
@@ -182,7 +205,7 @@ def run_lesson(env: OrcaGymEulerEnv, camera_name: str, target_body: str, output_
     results: list[tuple[str, float, float]] = []  # (名称, 深度读数, 视线方向距离)
     for name, images in shots.items():
         rgb = images["color"]
-        depth_m = camera.depth_meters(images["depth"])
+        depth_m = depth_meters(camera, images["depth"])
         heights = depth_m.shape
         save_rgb(rgb, output_dir / f"{name}_color.png")
         save_gray(depth_to_image(depth_m, VIEW_NEAR_M, VIEW_FAR_M), output_dir / f"{name}_depth.png")
@@ -205,9 +228,9 @@ def run_lesson(env: OrcaGymEulerEnv, camera_name: str, target_body: str, output_
         )
 
     first_rgb = shots["shot_1"]["color"]
-    depth_m = camera.depth_meters(shots["shot_1"]["depth"])
+    depth_m = depth_meters(camera, shots["shot_1"]["depth"])
     height, width = depth_m.shape
-    no_hit = camera.no_hit_depth
+    no_hit = depth_meters(camera, np.full((1, 1), 255, dtype=np.uint8))[0, 0]  # 全白（没拍到东西）的读数 = 量程上限
     # 取样区域（行范围、列范围）：画面顶部是天空；下方中部是近处和远处的地面
     sky = region_depth(depth_m, (10, 60), (50, 250))
     floor_near = region_depth(depth_m, (height - 50, height - 20), (width // 2 - 20, width // 2 + 20))

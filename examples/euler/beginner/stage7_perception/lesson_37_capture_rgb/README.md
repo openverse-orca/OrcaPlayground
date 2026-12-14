@@ -10,9 +10,7 @@ y=326)，RGB 是 (241, 214, 141)。**挪动黄色小方块后再拍**——最�
 移到约 (x=270, y=326)，移动了约 98 像素。两张照片存成 PNG，可以直接打开。
 
 ## 准备
-小方块在 OrcaPlaygroundAssets 包里。相机支架 **camera_stand** 还没有上架，
-上架前课程使用 **OrcaLab 本地导入**的资产：在 OrcaLab 里导入仓库中的
-`examples/euler/beginner/assets/PlayGroundAssets/camera_stand.xml` 即可。
+小方块和相机支架 **camera_stand** 都在 OrcaPlaygroundAssets 包里。
 支架上的相机 `camera_head` 离地 1.74 m，朝前下方俯视 30°。
 照片需要 `av`、`pillow` 库（安装 orca_gym 的 `sensors` 扩展即带）。
 
@@ -85,9 +83,10 @@ save_rgb(image, "outputs/lesson_37/photo_1.png")
 ## 常见问题
 | 现象 | 修复 |
 |---|---|
+| 日志出现「彩色帧在 5 秒内没有到达」且持续重试 | 仿真没在运行——引擎需要仿真处于运行状态才输出图像（推流端口也不开），在 OrcaLab 里启动仿真（或先跑任意一课）后重跑本课 |
 | 日志出现「WebSocket connect attempt 1/3 failed」后继续运行 | 引擎的推流端口要等仿真开始才就绪，第一次连接会被拒绝，1 秒后自动重试成功，不影响结果 |
 | 日志出现「彩色帧没有取到」 | 这一帧被跳过或解码失败；照片没有存盘时会直接报错退出，重跑即可 |
-| 提示「本课需要相机支架（camera_stand，自带 camera_head 相机）和一个 cube_small 小方块」 | 场景里缺相机或小方块——在 OrcaLab 里本地导入 `camera_stand.xml`，再拖入相机支架和小方块，或加 --default-scene |
+| 提示「本课需要相机支架（camera_stand，自带 camera_head 相机）和一个 cube_small 小方块」 | 场景里缺相机或小方块——拖入相机支架和小方块，或加 --default-scene |
 | 照片的朝向不对，或者看不到地面 | 相机支架被移动或旋转过。让支架回到原点、朝向不变（拖入后不改位置和旋转），或加 --default-scene |
 | 想拍自己的场景 | 去掉 --default-scene 直接运行：课程使用 OrcaLab 当前场景，优先用 `camera_head`，没有就用场景里的第一台相机 |
 

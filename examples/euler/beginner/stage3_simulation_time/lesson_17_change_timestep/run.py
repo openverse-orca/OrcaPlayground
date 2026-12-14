@@ -12,7 +12,9 @@
 
 验证点:
     1. 两组完成同样的仿真时长，步数严格成比例（500 vs 100）
-    2. 仿真时间都走到 1.0s，但墙钟耗时不同
+    2. 仿真时间都走到 1.0s。演示用实时节拍（墙钟 ≈ 仿真时长）；步长
+       的算力差异要"全速跑"才看得见——按文末提示把 advance_realtime
+       改成 advance 后，小步长组的墙钟明显更长
     3. 大步长组的落地接触表现更粗糙（数值可比较落地高度差）
 """
 
@@ -115,8 +117,8 @@ def main() -> int:
                 t_end = float(env.data.time)
                 results.append((ts, n_steps, wall_cost, z_end))
                 _logger.info(
-                    f"[步长 {ts}] 结束：{n_steps} 步走完 {SIM_DURATION}s 仿真时间，"
-                    f"末高度 z={z_end:.4f}"
+                    f"[步长 {ts}] 结束：{n_steps} 步走完 {SIM_DURATION}s 仿真时间"
+                    f"（墙钟 {wall_cost:.1f}s），末高度 z={z_end:.4f}"
                 )
                 if abs(t_end - SIM_DURATION) > 0.05:
                     _logger.warning(

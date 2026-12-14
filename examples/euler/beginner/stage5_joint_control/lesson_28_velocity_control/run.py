@@ -51,7 +51,7 @@ _logger = get_orca_logger()
 
 _WHEEL_KEYWORD = "wheel"  # 轮教具 body（含轮盘与辐条）
 
-_AXLE_HEIGHT = 0.8  # 轮轴心高度（m）：轮半径 0.3，底部离地 0.5 m 悬空
+_AXLE_HEIGHT = 0.4  # 轮轴心高度（m）：轮半径 0.3，底部离地 0.1 m——由双侧矮支架托起（脚板底面 -0.39，spawn 0.4 时坐实地面）
 
 # ======================= 配方区（改这里） =======================
 # 目标转速（rad/s）：+3 一档、−3 一档（正反转对称验证）。ctrlrange ±10
@@ -69,7 +69,7 @@ _KV: float = 0.1          # 速度增益（XML 声明）
 
 
 def build_default_recipe() -> list[ActorSpec]:
-    """默认配方兜底：地面 + 速度伺服轮（轴心 0.8 m，轮底离地悬空）。"""
+    """默认配方兜底：地面 + 速度伺服轮（轴心 0.4 m，矮支架坐地、轮底离地 0.1 m）。"""
     return [
         ActorSpec(name="ground", asset_path=FLOOR, position=(0.0, 0.0, FLOOR_Z_OFFSET)),
         ActorSpec(name="wheel_1", asset_path=WHEEL_VEL, position=(0.0, 0.0, _AXLE_HEIGHT)),
